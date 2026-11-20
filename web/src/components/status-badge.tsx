@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-solid";
 
 import { cn } from "@/lib/utils";
 import { STATUS_LABEL, type Status } from "@/lib/posts";
@@ -16,20 +16,28 @@ const STYLE: Record<Status, { tag: string; dot: string }> = {
   expired: { tag: "text-muted-foreground border-border", dot: "bg-muted-foreground/60" },
 };
 
-export function StatusBadge({ status, short = false, className }: { status: Status; short?: boolean; className?: string }) {
-  const busy = status === "publishing" || status === "regenerate";
-  const label = short ? status.charAt(0).toUpperCase() + status.slice(1) : STATUS_LABEL[status];
-  const s = STYLE[status];
+export function StatusBadge(props: { status: Status; short?: boolean; class?: string; className?: string }) {
+  const busy = () => props.status === "publishing" || props.status === "regenerate";
+  const label = () =>
+    props.short
+      ? props.status.charAt(0).toUpperCase() + props.status.slice(1)
+      : STATUS_LABEL[props.status];
+  const s = () => STYLE[props.status];
+
   return (
     <span
-      className={cn(
+      class={cn(
         "inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-1.5 text-[11px] leading-none font-medium",
-        s.tag,
-        className,
+        s().tag,
+        props.class || props.className
       )}
     >
-      {busy ? <LoaderCircle className="size-3 animate-spin" aria-hidden /> : <span aria-hidden className={cn("size-1.5 rounded-[1px]", s.dot)} />}
-      {label}
+      {busy() ? (
+        <LoaderCircle class="size-3 animate-spin" aria-hidden />
+      ) : (
+        <span aria-hidden class={cn("size-1.5 rounded-[1px]", s().dot)} />
+      )}
+      {label()}
     </span>
   );
 }

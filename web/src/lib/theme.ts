@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createSignal } from "solid-js";
 
 /**
  * Appearance: Light (default), Dark, or System (follows the device, live). The choice is kept in this browser
@@ -26,46 +26,43 @@ export function resolveTheme(pref: ThemePref): "light" | "dark" {
 }
 
 export function applyTheme(pref: ThemePref = getThemePref()): void {
-  const resolved = resolveTheme(pref);
+  const resolvedVal = resolveTheme(pref);
   const root = document.documentElement;
-  root.classList.toggle("dark", resolved === "dark");
-  root.style.colorScheme = resolved;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PAGE_BG[resolved]);
+  root.classList.toggle("dark", resolvedVal === "dark");
+  root.style.colorScheme = resolvedVal;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PAGE_BG[resolvedVal]);
 }
 
-export function setThemePref(pref: ThemePref): void {
+export function setThemePref(prefVal: ThemePref): void {
   try {
-    localStorage.setItem(THEME_KEY, pref);
+    localStorage.setItem(THEME_KEY, prefVal);
   } catch {
     /* private mode: the choice lasts for this page only */
   }
-  applyTheme(pref);
+  applyTheme(prefVal);
   window.dispatchEvent(new CustomEvent(EVENT));
 }
 
-/** The current preference and its resolved theme; re-renders on changes from any control and on device changes. */
-export function useTheme(): { pref: ThemePref; resolved: "light" | "dark"; setPref: (p: ThemePref) => void } {
-  const [pref, setPrefState] = useState<ThemePref>(getThemePref);
-  const [resolved, setResolved] = useState(() => resolveTheme(getThemePref()));
-  useEffect(() => {
-    const sync = () => {
-      const p = getThemePref();
-      setPrefState(p);
-      setResolved(resolveTheme(p));
-    };
-    const onDevice = () => {
-      if (getThemePref() === "system") applyTheme("system");
-      sync();
-    };
-    const mq = darkQuery();
-    window.addEventListener(EVENT, sync);
-    window.addEventListener("storage", sync);   // another tab changed it
-    mq?.addEventListener("change", onDevice);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      window.removeEventListener("storage", sync);
-      mq?.removeEventListener("change", onDevice);
-    };
-  }, []);
-  return { pref, resolved, setPref: setThemePref };
+// Global reactive signals for fine-grained reactivity without VDOM
+const [pref, setPrefSignal] = createSignal<ThemePref>(getThemePref());
+const [resolved, setResolvedSignal] = createSignal<"light" | "dark">(resolveTheme(getThemePref()));
+
+if (typeof window !== "undefined") {
+  const sync = () => {
+    const p = getThemePref();
+    setPrefSignal(p);
+    setResolvedSignal(resolveTheme(p));
+  };
+  window.addEventListener(EVENT, sync);
+  const mq = darkQuery();
+  mq?.addEventListener("change", sync);
+}
+
+/** The current preference and its resolved theme as reactive Solid signals. */
+export function useTheme() {
+  return {
+    pref,
+    resolved,
+    setPref: (p: ThemePref) => setThemePref(p),
+  };
 }

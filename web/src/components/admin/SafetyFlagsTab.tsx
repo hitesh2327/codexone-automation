@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { Flag, Plus, ShieldAlert, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { createSignal, For, onMount, Show } from "solid-js";
+import { Flag, Plus, ShieldAlert, Trash2 } from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,22 +26,22 @@ const SWITCH_META: { key: keyof Pick<KillSwitches, "generation" | "publishing" |
   { key: "signups", title: "Signups Kill-Switch", desc: "Pauses new /api/auth/signup registrations (HTTP 503)." },
 ];
 
-export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
-  const [switches, setSwitches] = useState<KillSwitches | null>(null);
-  const [reason, setReason] = useState("");
-  const [flags, setFlags] = useState<FeatureFlag[]>([]);
-  const [draftPct, setDraftPct] = useState<Record<string, number>>({});
-  const [audit, setAudit] = useState<AuditEvent[]>([]);
-  const [newKey, setNewKey] = useState("");
-  const [newDesc, setNewDesc] = useState("");
-  const [busy, setBusy] = useState(false);
+export function SafetyFlagsTab(props: { onMutated: () => void }) {
+  const [switches, setSwitches] = createSignal<KillSwitches | null>(null);
+  const [reason, setReason] = createSignal("");
+  const [flags, setFlags] = createSignal<FeatureFlag[]>([]);
+  const [draftPct, setDraftPct] = createSignal<Record<string, number>>({});
+  const [audit, setAudit] = createSignal<AuditEvent[]>([]);
+  const [newKey, setNewKey] = createSignal("");
+  const [newDesc, setNewDesc] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
 
   const syncFlags = (nextFlags: FeatureFlag[]) => {
     setFlags(nextFlags);
     setDraftPct(Object.fromEntries(nextFlags.map((f) => [f.key, f.rollout_pct])));
   };
 
-  const load = useCallback(async () => {
+  async function load() {
     try {
       const [sRes, fRes, aRes] = await Promise.all([getSafety(), listFlags(), listAudit(30)]);
       setSwitches(sRes.kill_switches);
@@ -51,22 +51,23 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load safety controls");
     }
-  }, []);
+  }
 
-  useEffect(() => {
+  onMount(() => {
     load();
-  }, [load]);
+  });
 
   async function toggleSwitch(key: "generation" | "publishing" | "signups") {
-    if (!switches) return;
+    const sw = switches();
+    if (!sw) return;
     setBusy(true);
     try {
-      const nextVal = !switches[key];
-      const res = await updateSafety({ [key]: nextVal, reason: reason.trim() });
+      const nextVal = !sw[key];
+      const res = await updateSafety({ [key]: nextVal, reason: reason().trim() });
       setSwitches(res.kill_switches);
       toast.success(`${key} kill-switch ${nextVal ? "ACTIVATED" : "cleared"}`);
       await load();
-      onMutated();
+      props.onMutated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update kill-switch");
     } finally {
@@ -77,7 +78,7 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
   async function handleToggleFlag(f: FeatureFlag) {
     setBusy(true);
     try {
-      const pct = Math.max(0, Math.min(100, Math.round(draftPct[f.key] ?? f.rollout_pct)));
+      const pct = Math.max(0, Math.min(100, Math.round(draftPct()[f.key] ?? f.rollout_pct)));
       const res = await upsertFlag({ ...f, enabled: !f.enabled, rollout_pct: pct });
       syncFlags(res.flags);
       toast.success(`${f.key} ${!f.enabled ? "enabled" : "disabled"}`);
@@ -101,16 +102,16 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
     }
   }
 
-  async function handleAddFlag(e: React.FormEvent) {
+  async function handleAddFlag(e: SubmitEvent) {
     e.preventDefault();
-    const key = newKey.trim().toLowerCase();
+    const key = newKey().trim().toLowerCase();
     if (!/^[a-z0-9_.-]+$/.test(key)) {
       toast.error("Flag key must use lowercase letters, numbers, dots, dashes, or underscores.");
       return;
     }
     setBusy(true);
     try {
-      const res = await upsertFlag({ key, enabled: false, rollout_pct: 0, description: newDesc.trim() });
+      const res = await upsertFlag({ key, enabled: false, rollout_pct: 0, description: newDesc().trim() });
       syncFlags(res.flags);
       setNewKey("");
       setNewDesc("");
@@ -136,58 +137,59 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div class="grid gap-6">
       {/* Kill Switches */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldAlert className="size-4 text-bad" aria-hidden />
+          <CardTitle class="flex items-center gap-2 text-base">
+            <ShieldAlert class="size-4 text-bad" aria-hidden="true" />
             Emergency Circuit-Breaker Kill-Switches
           </CardTitle>
           <CardDescription>Immediately halts global subsystems (cached 30s, invalidated immediately on save).</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-1.5 max-w-md">
-            <Label htmlFor="ks-reason">Incident / Maintenance Reason</Label>
+        <CardContent class="grid gap-4">
+          <div class="grid gap-1.5 max-w-md">
+            <Label for="ks-reason">Incident / Maintenance Reason</Label>
             <Input
               id="ks-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              value={reason()}
+              onInput={(e) => setReason(e.currentTarget.value)}
               placeholder="e.g. Upstream Gemini outage / bot signup spike"
             />
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {SWITCH_META.map((m) => {
-              const tripped = Boolean(switches?.[m.key]);
-              return (
-                <div
-                  key={m.key}
-                  className={cn(
-                    "flex flex-col justify-between gap-3 rounded-lg border p-4 transition-colors",
-                    tripped ? "border-bad/60 bg-bad/10" : "bg-card",
-                  )}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-sm">{m.title}</span>
-                      <Badge variant="outline" className={tripped ? "border-bad text-bad font-mono" : "border-ok/40 text-ok font-mono"}>
-                        {tripped ? "TRIPPED" : "NORMAL"}
-                      </Badge>
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">{m.desc}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={tripped ? "outline" : "destructive"}
-                    disabled={busy || !switches}
-                    onClick={() => toggleSwitch(m.key)}
+          <div class="grid gap-3 md:grid-cols-3">
+            <For each={SWITCH_META}>
+              {(m) => {
+                const tripped = () => Boolean(switches()?.[m.key]);
+                return (
+                  <div
+                    class={cn(
+                      "flex flex-col justify-between gap-3 rounded-lg border p-4 transition-colors",
+                      tripped() ? "border-bad/60 bg-bad/10" : "bg-card",
+                    )}
                   >
-                    {tripped ? "Resume Service" : "Trip Kill-Switch"}
-                  </Button>
-                </div>
-              );
-            })}
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-medium text-sm">{m.title}</span>
+                        <Badge variant="outline" class={tripped() ? "border-bad text-bad font-mono" : "border-ok/40 text-ok font-mono"}>
+                          {tripped() ? "TRIPPED" : "NORMAL"}
+                        </Badge>
+                      </div>
+                      <p class="mt-1.5 text-xs text-muted-foreground">{m.desc}</p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={tripped() ? "outline" : "destructive"}
+                      disabled={busy() || !switches()}
+                      onClick={() => toggleSwitch(m.key)}
+                    >
+                      {tripped() ? "Resume Service" : "Trip Kill-Switch"}
+                    </Button>
+                  </div>
+                );
+              }}
+            </For>
           </div>
         </CardContent>
       </Card>
@@ -195,82 +197,96 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
       {/* Feature Flags */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Flag className="size-4 text-primary" aria-hidden />
+          <CardTitle class="flex items-center gap-2 text-base">
+            <Flag class="size-4 text-primary" aria-hidden="true" />
             Feature Flags & Rollouts
           </CardTitle>
           <CardDescription>DB-backed runtime toggles with percentage rollout control.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          <form onSubmit={handleAddFlag} className="flex flex-wrap items-end gap-2 rounded-md border bg-sunken p-3">
-            <div className="grid gap-1">
-              <Label htmlFor="flag-key" className="text-xs">Flag key</Label>
-              <Input id="flag-key" value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder="new_feature_beta" className="h-8 w-44 font-mono text-xs" />
+        <CardContent class="grid gap-4">
+          <form onSubmit={handleAddFlag} class="flex flex-wrap items-end gap-2 rounded-md border bg-sunken p-3">
+            <div class="grid gap-1">
+              <Label for="flag-key" class="text-xs">Flag key</Label>
+              <Input
+                id="flag-key"
+                value={newKey()}
+                onInput={(e) => setNewKey(e.currentTarget.value)}
+                placeholder="new_feature_beta"
+                class="h-8 w-44 font-mono text-xs"
+              />
             </div>
-            <div className="grid flex-1 min-w-48 gap-1">
-              <Label htmlFor="flag-desc" className="text-xs">Description</Label>
-              <Input id="flag-desc" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Short description…" className="h-8 text-xs" />
+            <div class="grid flex-1 min-w-48 gap-1">
+              <Label for="flag-desc" class="text-xs">Description</Label>
+              <Input
+                id="flag-desc"
+                value={newDesc()}
+                onInput={(e) => setNewDesc(e.currentTarget.value)}
+                placeholder="Short description…"
+                class="h-8 text-xs"
+              />
             </div>
-            <Button type="submit" size="sm" disabled={busy || !newKey.trim()} className="h-8 gap-1">
-              <Plus className="size-3.5" />
+            <Button type="submit" size="sm" disabled={busy() || !newKey().trim()} class="h-8 gap-1">
+              <Plus class="size-3.5" />
               Add Flag
             </Button>
           </form>
 
-          <div className="grid gap-2">
-            {flags.map((f) => (
-              <div key={f.key} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-medium">{f.key}</span>
-                    <Badge variant="outline" className={cn("font-mono text-[11px]", f.enabled ? "border-ok/40 text-ok" : "text-muted-foreground")}>
-                      {f.enabled ? "ON" : "OFF"}
-                    </Badge>
+          <div class="grid gap-2">
+            <For each={flags()}>
+              {(f) => (
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-sm font-medium">{f.key}</span>
+                      <Badge variant="outline" class={cn("font-mono text-[11px]", f.enabled ? "border-ok/40 text-ok" : "text-muted-foreground")}>
+                        {f.enabled ? "ON" : "OFF"}
+                      </Badge>
+                    </div>
+                    <p class="mt-0.5 text-xs text-muted-foreground">{f.description || "No description"}</p>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{f.description || "No description"}</p>
+                  <div class="flex items-center gap-2">
+                    <Label for={`pct-${f.key}`} class="font-mono text-xs text-muted-foreground">Rollout %</Label>
+                    <Input
+                      id={`pct-${f.key}`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={draftPct()[f.key] ?? f.rollout_pct}
+                      onInput={(e) => {
+                        const val = Number(e.currentTarget.value);
+                        if (!Number.isNaN(val)) setDraftPct((d) => ({ ...d, [f.key]: val }));
+                      }}
+                      onChange={() => {
+                        const val = draftPct()[f.key] ?? f.rollout_pct;
+                        if (val !== f.rollout_pct) void handleRolloutChange(f, val);
+                      }}
+                      class="h-8 w-20 font-mono text-xs tabular-nums"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={f.enabled ? "outline" : "default"}
+                      disabled={busy()}
+                      onClick={() => handleToggleFlag(f)}
+                      class="h-8 px-3 text-xs"
+                    >
+                      {f.enabled ? "Disable" : "Enable"}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      disabled={busy()}
+                      aria-label={`Delete flag ${f.key}`}
+                      onClick={() => handleDeleteFlag(f.key)}
+                      class="h-8 w-8 text-muted-foreground hover:text-bad"
+                    >
+                      <Trash2 class="size-3.5" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Label htmlFor={`pct-${f.key}`} className="font-mono text-xs text-muted-foreground">Rollout %</Label>
-                  <Input
-                    id={`pct-${f.key}`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={draftPct[f.key] ?? f.rollout_pct}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!Number.isNaN(val)) setDraftPct((d) => ({ ...d, [f.key]: val }));
-                    }}
-                    onBlur={() => {
-                      const val = draftPct[f.key] ?? f.rollout_pct;
-                      if (val !== f.rollout_pct) void handleRolloutChange(f, val);
-                    }}
-                    className="h-8 w-20 font-mono text-xs tabular-nums"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={f.enabled ? "outline" : "default"}
-                    disabled={busy}
-                    onClick={() => handleToggleFlag(f)}
-                    className="h-8 px-3 text-xs"
-                  >
-                    {f.enabled ? "Disable" : "Enable"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    disabled={busy}
-                    aria-label={`Delete flag ${f.key}`}
-                    onClick={() => handleDeleteFlag(f.key)}
-                    className="h-8 w-8 text-muted-foreground hover:text-bad"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+              )}
+            </For>
           </div>
         </CardContent>
       </Card>
@@ -278,27 +294,30 @@ export function SafetyFlagsTab({ onMutated }: { onMutated: () => void }) {
       {/* Audit Trail */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Operator Audit Trail</CardTitle>
+          <CardTitle class="text-base">Operator Audit Trail</CardTitle>
           <CardDescription>Immutable ActivityLog record of admin mutations & support impersonations.</CardDescription>
         </CardHeader>
         <CardContent>
-          {audit.length === 0 ? (
-            <p className="py-4 text-center text-sm text-muted-foreground">No admin audit events recorded yet.</p>
-          ) : (
-            <ul className="divide-y divide-border/60 text-xs">
-              {audit.map((ev) => (
-                <li key={ev.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="font-mono text-primary">{ev.event}</span>
-                    <span>{ev.message}</span>
-                  </div>
-                  <span className="font-mono text-muted-foreground tabular-nums">
-                    {ev.actor || "system"} · {ev.created_at?.slice(0, 19).replace("T", " ")}
-                  </span>
-                </li>
-              ))}
+          <Show
+            when={audit().length > 0}
+            fallback={<p class="py-4 text-center text-sm text-muted-foreground">No admin audit events recorded yet.</p>}
+          >
+            <ul class="divide-y divide-border/60 text-xs">
+              <For each={audit()}>
+                {(ev) => (
+                  <li class="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                    <div class="flex flex-wrap items-baseline gap-2">
+                      <span class="font-mono text-primary">{ev.event}</span>
+                      <span>{ev.message}</span>
+                    </div>
+                    <span class="font-mono text-muted-foreground tabular-nums">
+                      {ev.actor || "system"} · {ev.created_at?.slice(0, 19).replace("T", " ")}
+                    </span>
+                  </li>
+                )}
+              </For>
             </ul>
-          )}
+          </Show>
         </CardContent>
       </Card>
     </div>

@@ -1,4 +1,5 @@
-import * as React from "react"
+import type { ComponentProps } from "solid-js"
+import { splitProps } from "solid-js"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -18,58 +19,46 @@ const alertVariants = cva(
   }
 )
 
-function Alert({
-  className,
-  variant,
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+export interface AlertProps
+  extends ComponentProps<"div">,
+    VariantProps<typeof alertVariants> {}
+
+export function Alert(props: AlertProps) {
+  const [local, rest] = splitProps(props, ["class", "variant"])
+
   return (
     <div
       data-slot="alert"
       role="alert"
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
+      class={cn(alertVariants({ variant: local.variant }), local.class)}
+      {...rest}
     />
   )
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+export function AlertTitle(props: ComponentProps<"div">) {
+  const [local, rest] = splitProps(props, ["class"])
+
   return (
     <div
       data-slot="alert-title"
-      className={cn(
+      class={cn(
         "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
-        className
+        local.class
       )}
-      {...props}
+      {...rest}
     />
   )
 }
 
-function AlertDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+export function AlertDescription(props: ComponentProps<"div">) {
+  const [local, rest] = splitProps(props, ["class"])
+
   return (
     <div
       data-slot="alert-description"
-      className={cn(
-        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
-        className
-      )}
-      {...props}
+      class={cn("text-sm text-muted-foreground", local.class)}
+      {...rest}
     />
   )
 }
-
-function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-action"
-      className={cn("absolute top-2.5 right-3", className)}
-      {...props}
-    />
-  )
-}
-
-export { Alert, AlertTitle, AlertDescription, AlertAction }

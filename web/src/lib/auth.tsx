@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { createContext, useContext, createSignal, onMount, type ParentProps, Show } from "solid-js";
+import { Navigate } from "@solidjs/router";
 
 import { api, ApiError, setCsrfToken } from "./api";
 
@@ -60,9 +60,9 @@ export type User = {
   };
 };
 
-type AuthState = {
-  user: User | null;
-  loading: boolean;
+export type AuthState = {
+  user: () => User | null;
+  loading: () => boolean;
   login: (username: string, password: string) => Promise<void>;
   signup: (data: { username: string; email: string; password: string; name?: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -74,18 +74,18 @@ type AuthState = {
   setCsrf: (token: string) => void;
 };
 
-const AuthContext = createContext<AuthState | null>(null);
+const AuthContext = createContext<AuthState>();
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider(props: ParentProps) {
+  const [user, setUser] = createSignal<User | null>(null);
+  const [loading, setLoading] = createSignal(true);
 
-  const accept = useCallback((u: User | null) => {
+  const accept = (u: User | null) => {
     setCsrfToken(u?.csrf ?? null);
     setUser(u);
-  }, []);
+  };
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = async () => {
     try {
       const u = await api<User>("/api/auth/me");
       accept(u);
@@ -94,40 +94,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       accept(null);
       return null;
     }
-  }, [accept]);
+  };
 
-  useEffect(() => {
+  onMount(() => {
     refreshUser().finally(() => setLoading(false));
-  }, [refreshUser]);
+  });
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = async (username: string, password: string) => {
     accept(await api<User>("/api/auth/login", { method: "POST", body: { username, password } }));
-  }, [accept]);
+  };
 
-  const signup = useCallback(async (data: { username: string; email: string; password: string; name?: string }) => {
+  const signup = async (data: { username: string; email: string; password: string; name?: string }) => {
     accept(await api<User>("/api/auth/signup", { method: "POST", body: data }));
-  }, [accept]);
+  };
 
-  const logout = useCallback(async () => {
+  const logout = async () => {
     try {
       await api("/api/auth/logout", { method: "POST" });
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 401)) throw e;
     }
     accept(null);
-  }, [accept]);
+  };
 
-  const patchUser = useCallback((p: Partial<User>) => setUser((u) => (u ? { ...u, ...p } : u)), []);
-  const setCsrf = useCallback((token: string) => {
+  const patchUser = (p: Partial<User>) => setUser((u) => (u ? { ...u, ...p } : u));
+  const setCsrf = (token: string) => {
     setCsrfToken(token);
     setUser((u) => (u ? { ...u, csrf: token } : u));
-  }, []);
+  };
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, logout, refreshUser, applySessionUser: accept, patchUser, setCsrf }}
+      value={{
+        user,
+        loading,
+        login,
+        signup,
+        logout,
+        refreshUser,
+        applySessionUser: accept,
+        patchUser,
+        setCsrf,
+      }}
     >
-      {children}
+      {props.children}
     </AuthContext.Provider>
   );
 }
@@ -138,34 +148,48 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-/** Renders children only when signed in; otherwise redirects to /login. If config is incomplete, redirects to /config. */
-export function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-  if (loading) {
-    return (
-      <div className="grid min-h-dvh place-items-center text-muted-foreground" role="status">
-        Loading…
-      </div>
-    );
-  }
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <>{children}</>;
+/** Renders children only when signed in; otherwise redirects to /login. */
+export function RequireAuth(props: ParentProps) {
+  const auth = useAuth();
+  return (
+    <Show
+      when={!auth.loading()}
+      fallback={
+        <div class="grid min-h-dvh place-items-center text-muted-foreground" role="status">
+          Loading…
+        </div>
+      }
+    >
+      <Show when={auth.user()} fallback={<Navigate href="/login" />}>
+        {props.children}
+      </Show>
+    </Show>
+  );
 }
 
 /** Strict RBAC gate for /admin: redirects non-admin users cleanly to /dashboard. */
-export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  const location = useLocation();
-  if (loading) {
-    return (
-      <div className="grid min-h-dvh place-items-center text-muted-foreground" role="status">
-        Loading…
-      </div>
-    );
-  }
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  const isAdmin = (user.role === "owner" || user.role === "admin") && !user.impersonated_by;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
-  return <>{children}</>;
+export function RequireAdmin(props: ParentProps) {
+  const auth = useAuth();
+  return (
+    <Show
+      when={!auth.loading()}
+      fallback={
+        <div class="grid min-h-dvh place-items-center text-muted-foreground" role="status">
+          Loading…
+        </div>
+      }
+    >
+      <Show when={auth.user()} fallback={<Navigate href="/login" />}>
+        <Show
+          when={
+            (auth.user()?.role === "owner" || auth.user()?.role === "admin") &&
+            !auth.user()?.impersonated_by
+          }
+          fallback={<Navigate href="/dashboard" />}
+        >
+          {props.children}
+        </Show>
+      </Show>
+    </Show>
+  );
 }

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Ban, CheckCircle, Eye, PlusCircle, Search } from "lucide-react";
-import { toast } from "sonner";
+import { createEffect, createSignal, For, onMount, Show } from "solid-js";
+import { useNavigate } from "@solidjs/router";
+import { Ban, CheckCircle, Eye, PlusCircle, Search } from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,35 +25,35 @@ import { cn } from "@/lib/utils";
 const ANY = "__any";
 const PAGE_SIZE = 50;
 
-export function TenantsTab({ onMutated }: { onMutated: () => void }) {
-  const { user: me, applySessionUser } = useAuth();
+export function TenantsTab(props: { onMutated: () => void }) {
+  const auth = useAuth();
   const navigate = useNavigate();
 
-  const [tenants, setTenants] = useState<TenantRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState("");
-  const [tier, setTier] = useState(ANY);
+  const [tenants, setTenants] = createSignal<TenantRow[]>([]);
+  const [total, setTotal] = createSignal(0);
+  const [offset, setOffset] = createSignal(0);
+  const [loading, setLoading] = createSignal(true);
+  const [q, setQ] = createSignal("");
+  const [tier, setTier] = createSignal(ANY);
 
-  const [suspendTarget, setSuspendTarget] = useState<TenantRow | null>(null);
-  const [suspendReason, setSuspendReason] = useState("");
-  const [quotaTarget, setQuotaTarget] = useState<TenantRow | null>(null);
-  const [bonusReels, setBonusReels] = useState("5");
-  const [bonusCarousels, setBonusCarousels] = useState("10");
-  const [bonusReason, setBonusReason] = useState("");
-  const [impTarget, setImpTarget] = useState<TenantRow | null>(null);
-  const [impReason, setImpReason] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [suspendTarget, setSuspendTarget] = createSignal<TenantRow | null>(null);
+  const [suspendReason, setSuspendReason] = createSignal("");
+  const [quotaTarget, setQuotaTarget] = createSignal<TenantRow | null>(null);
+  const [bonusReels, setBonusReels] = createSignal("5");
+  const [bonusCarousels, setBonusCarousels] = createSignal("10");
+  const [bonusReason, setBonusReason] = createSignal("");
+  const [impTarget, setImpTarget] = createSignal<TenantRow | null>(null);
+  const [impReason, setImpReason] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true);
     try {
       const res = await listTenants({
-        q: q.trim() || undefined,
-        tier: tier === ANY ? undefined : tier,
+        q: q().trim() || undefined,
+        tier: tier() === ANY ? undefined : tier(),
         limit: PAGE_SIZE,
-        offset,
+        offset: offset(),
       });
       setTenants(res.tenants);
       setTotal(res.total);
@@ -62,23 +62,31 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
     } finally {
       setLoading(false);
     }
-  }, [q, tier, offset]);
+  }
 
-  useEffect(() => {
+  onMount(() => {
+    load();
+  });
+
+  createEffect(() => {
+    q();
+    tier();
+    offset();
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
-  }, [load]);
+  });
 
   async function handleSuspend() {
-    if (!suspendTarget) return;
+    const target = suspendTarget();
+    if (!target) return;
     setBusy(true);
     try {
-      await suspendTenant(suspendTarget.id, !suspendTarget.is_active, suspendReason.trim());
-      toast.success(suspendTarget.is_active ? "Tenant suspended & sessions revoked" : "Tenant reactivated");
+      await suspendTenant(target.id, !target.is_active, suspendReason().trim());
+      toast.success(target.is_active ? "Tenant suspended & sessions revoked" : "Tenant reactivated");
       setSuspendTarget(null);
       setSuspendReason("");
       await load();
-      onMutated();
+      props.onMutated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update tenant status");
     } finally {
@@ -87,14 +95,15 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
   }
 
   async function handleBonusQuota() {
-    if (!quotaTarget) return;
+    const target = quotaTarget();
+    if (!target) return;
     setBusy(true);
     try {
-      await grantBonusQuota(quotaTarget.id, {
-        reels: Number(bonusReels) || 0,
-        carousels: Number(bonusCarousels) || 0,
+      await grantBonusQuota(target.id, {
+        reels: Number(bonusReels()) || 0,
+        carousels: Number(bonusCarousels()) || 0,
         mode: "add",
-        reason: bonusReason.trim(),
+        reason: bonusReason().trim(),
       });
       toast.success("Bonus quota added");
       setQuotaTarget(null);
@@ -108,16 +117,17 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
   }
 
   async function handleImpersonate() {
-    if (!impTarget) return;
-    if (impReason.trim().length < 10) {
+    const target = impTarget();
+    if (!target) return;
+    if (impReason().trim().length < 10) {
       toast.error("Please enter a support ticket or reason (at least 10 characters).");
       return;
     }
     setBusy(true);
     try {
-      const res = await startImpersonation(impTarget.id, impReason.trim());
-      applySessionUser(res.user as User);
-      toast.success(`Read-only impersonation active for @${impTarget.username || impTarget.email}`);
+      const res = await startImpersonation(target.id, impReason().trim());
+      auth.applySessionUser(res.user as User);
+      toast.success(`Read-only impersonation active for @${target.username || target.email}`);
       navigate("/dashboard");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to start impersonation");
@@ -127,159 +137,181 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-base">Tenants & Unit Economics ({total})</CardTitle>
+          <CardTitle class="text-base">Tenants & Unit Economics ({total()})</CardTitle>
           <CardDescription>Cycle usage, estimated COGS vs revenue, quota overrides, and audited support access.</CardDescription>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" aria-hidden />
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative w-56">
+            <Search class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
             <Input
-              value={q}
-              onChange={(e) => { setQ(e.target.value); setOffset(0); }}
+              value={q()}
+              onInput={(e) => { setQ(e.currentTarget.value); setOffset(0); }}
               placeholder="Search user or email…"
               aria-label="Search tenants"
-              className="pl-8"
+              class="pl-8"
             />
           </div>
-          <Select value={tier} onValueChange={(v) => { setTier(v); setOffset(0); }}>
-            <SelectTrigger className="w-36" aria-label="Filter by plan tier">
-              <SelectValue placeholder="All tiers" />
+          <Select<string>
+            value={tier()}
+            onChange={(v) => { if (v) { setTier(String(v)); setOffset(0); } }}
+            options={[ANY, "free", "lite", "starter", "creator", "pro"]}
+            itemComponent={(itemProps) => {
+              const val = itemProps.item.rawValue as string;
+              return (
+                <SelectItem item={itemProps.item}>
+                  {val === ANY ? "All tiers" : val.charAt(0).toUpperCase() + val.slice(1)}
+                </SelectItem>
+              );
+            }}
+          >
+            <SelectTrigger class="w-36" aria-label="Filter by plan tier">
+              <SelectValue<string>>
+                {(state) => {
+                  const v = state.selectedOption();
+                  if (!v || v === ANY) return "All tiers";
+                  return v.charAt(0).toUpperCase() + v.slice(1);
+                }}
+              </SelectValue>
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>All tiers</SelectItem>
-              <SelectItem value="free">Free</SelectItem>
-              <SelectItem value="lite">Lite</SelectItem>
-              <SelectItem value="starter">Starter</SelectItem>
-              <SelectItem value="creator">Creator</SelectItem>
-              <SelectItem value="pro">Pro</SelectItem>
-            </SelectContent>
+            <SelectContent />
           </Select>
         </div>
       </CardHeader>
 
       <CardContent>
-        {loading && tenants.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Loading tenants…</p>
-        ) : tenants.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No matching tenants found.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tenant</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead>Cycle Quota</TableHead>
-                <TableHead>COGS / Rev</TableHead>
-                <TableHead>Margin</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tenants.map((t) => {
-                const isLowMargin = t.margin_pct !== null && t.margin_pct < 60;
-                const canMutate =
-                  t.id !== me?.id &&
-                  t.role !== "owner" &&
-                  (t.role !== "admin" || me?.role === "owner");
-                return (
-                  <TableRow key={t.id}>
-                    <TableCell>
-                      <div className="grid">
-                        <span className="font-medium">{t.username || t.name || `user#${t.id}`}</span>
-                        <span className="font-mono text-xs text-muted-foreground">{t.email || "—"}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="outline" className="capitalize">{t.subscription_tier}</Badge>
-                        <span className="text-xs text-muted-foreground">{t.subscription_status}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      <div>R {t.quota_used.reels}/{t.quota_limit.reels} · C {t.quota_used.carousels}/{t.quota_limit.carousels}</div>
-                      {(t.bonus_quota.reels > 0 || t.bonus_quota.carousels > 0) && (
-                        <div className="text-primary">+{t.bonus_quota.reels}R / +{t.bonus_quota.carousels}C bonus</div>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      ₹{t.cogs_inr} / ₹{t.revenue_inr}
-                    </TableCell>
-                    <TableCell>
-                      {t.margin_pct === null ? (
-                        <span className="font-mono text-xs text-muted-foreground">—</span>
-                      ) : (
-                        <Badge variant="outline" className={cn("font-mono text-xs tabular-nums", isLowMargin ? "border-bad/50 text-bad" : "border-ok/40 text-ok")}>
-                          {t.margin_pct}%
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {t.is_active ? (
-                        <Badge variant="outline" className="border-ok/40 bg-ok/10 text-ok">Active</Badge>
-                      ) : (
-                        <Badge variant="outline" className="border-bad/40 bg-bad/10 text-bad">Suspended</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          title="Add bonus quota"
-                          onClick={() => setQuotaTarget(t)}
-                          className="h-8 px-2 text-xs"
-                        >
-                          <PlusCircle className="mr-1 size-3.5" aria-hidden />
-                          Quota
-                        </Button>
-                        {t.role === "client" && t.is_active && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            title="Support impersonation (15m read-only)"
-                            onClick={() => setImpTarget(t)}
-                            className="h-8 px-2 text-xs"
+        <Show
+          when={!loading() || tenants().length > 0}
+          fallback={<p class="py-8 text-center text-sm text-muted-foreground">Loading tenants…</p>}
+        >
+          <Show
+            when={tenants().length > 0}
+            fallback={<p class="py-8 text-center text-sm text-muted-foreground">No matching tenants found.</p>}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tenant</TableHead>
+                  <TableHead>Plan</TableHead>
+                  <TableHead>Cycle Quota</TableHead>
+                  <TableHead>COGS / Rev</TableHead>
+                  <TableHead>Margin</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead class="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <For each={tenants()}>
+                  {(t) => {
+                    const isLowMargin = () => t.margin_pct !== null && t.margin_pct < 60;
+                    const canMutate = () =>
+                      t.id !== auth.user()?.id &&
+                      t.role !== "owner" &&
+                      (t.role !== "admin" || auth.user()?.role === "owner");
+
+                    return (
+                      <TableRow>
+                        <TableCell>
+                          <div class="grid">
+                            <span class="font-medium">{t.username || t.name || `user#${t.id}`}</span>
+                            <span class="font-mono text-xs text-muted-foreground">{t.email || "—"}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div class="flex items-center gap-1.5">
+                            <Badge variant="outline" class="capitalize">{t.subscription_tier}</Badge>
+                            <span class="text-xs text-muted-foreground">{t.subscription_status}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell class="font-mono text-xs tabular-nums">
+                          <div>R {t.quota_used.reels}/{t.quota_limit.reels} · C {t.quota_used.carousels}/{t.quota_limit.carousels}</div>
+                          <Show when={t.bonus_quota.reels > 0 || t.bonus_quota.carousels > 0}>
+                            <div class="text-primary">+{t.bonus_quota.reels}R / +{t.bonus_quota.carousels}C bonus</div>
+                          </Show>
+                        </TableCell>
+                        <TableCell class="font-mono text-xs tabular-nums">
+                          ₹{t.cogs_inr} / ₹{t.revenue_inr}
+                        </TableCell>
+                        <TableCell>
+                          <Show
+                            when={t.margin_pct !== null}
+                            fallback={<span class="font-mono text-xs text-muted-foreground">—</span>}
                           >
-                            <Eye className="mr-1 size-3.5" aria-hidden />
-                            View as
-                          </Button>
-                        )}
-                        {canMutate && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSuspendTarget(t)}
-                            className={cn("h-8 px-2 text-xs", t.is_active ? "text-bad hover:text-bad" : "text-ok hover:text-ok")}
+                            <Badge variant="outline" class={cn("font-mono text-xs tabular-nums", isLowMargin() ? "border-bad/50 text-bad" : "border-ok/40 text-ok")}>
+                              {t.margin_pct}%
+                            </Badge>
+                          </Show>
+                        </TableCell>
+                        <TableCell>
+                          <Show
+                            when={t.is_active}
+                            fallback={<Badge variant="outline" class="border-bad/40 bg-bad/10 text-bad">Suspended</Badge>}
                           >
-                            {t.is_active ? <Ban className="mr-1 size-3.5" /> : <CheckCircle className="mr-1 size-3.5" />}
-                            {t.is_active ? "Suspend" : "Restore"}
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-        {total > PAGE_SIZE && (
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-            <span className="font-mono tabular-nums">
-              Showing {offset + 1}–{Math.min(offset + tenants.length, total)} of {total}
+                            <Badge variant="outline" class="border-ok/40 bg-ok/10 text-ok">Active</Badge>
+                          </Show>
+                        </TableCell>
+                        <TableCell class="text-right">
+                          <div class="inline-flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              title="Add bonus quota"
+                              onClick={() => setQuotaTarget(t)}
+                              class="h-8 px-2 text-xs"
+                            >
+                              <PlusCircle class="mr-1 size-3.5" aria-hidden="true" />
+                              Quota
+                            </Button>
+                            <Show when={t.role === "client" && t.is_active}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                title="Support impersonation (15m read-only)"
+                                onClick={() => setImpTarget(t)}
+                                class="h-8 px-2 text-xs"
+                              >
+                                <Eye class="mr-1 size-3.5" aria-hidden="true" />
+                                View as
+                              </Button>
+                            </Show>
+                            <Show when={canMutate()}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSuspendTarget(t)}
+                                class={cn("h-8 px-2 text-xs", t.is_active ? "text-bad hover:text-bad" : "text-ok hover:text-ok")}
+                              >
+                                <Show when={t.is_active} fallback={<CheckCircle class="mr-1 size-3.5" />}>
+                                  <Ban class="mr-1 size-3.5" />
+                                </Show>
+                                {t.is_active ? "Suspend" : "Restore"}
+                              </Button>
+                            </Show>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  }}
+                </For>
+              </TableBody>
+            </Table>
+          </Show>
+        </Show>
+        <Show when={total() > PAGE_SIZE}>
+          <div class="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+            <span class="font-mono tabular-nums">
+              Showing {offset() + 1}–{Math.min(offset() + tenants().length, total())} of {total()}
             </span>
-            <div className="flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={offset === 0 || loading}
+                disabled={offset() === 0 || loading()}
                 onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
               >
                 Previous
@@ -288,33 +320,33 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={offset + PAGE_SIZE >= total || loading}
+                disabled={offset() + PAGE_SIZE >= total() || loading()}
                 onClick={() => setOffset((o) => o + PAGE_SIZE)}
               >
                 Next
               </Button>
             </div>
           </div>
-        )}
+        </Show>
       </CardContent>
 
       {/* Suspend / Restore Dialog */}
-      <Dialog open={!!suspendTarget} onOpenChange={(o) => !o && setSuspendTarget(null)}>
+      <Dialog open={!!suspendTarget()} onOpenChange={(o) => { if (!o) setSuspendTarget(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{suspendTarget?.is_active ? "Suspend Tenant Account" : "Reactivate Tenant Account"}</DialogTitle>
+            <DialogTitle>{suspendTarget()?.is_active ? "Suspend Tenant Account" : "Reactivate Tenant Account"}</DialogTitle>
             <DialogDescription>
-              {suspendTarget?.is_active
-                ? `Suspending ${suspendTarget?.username || suspendTarget?.email} immediately revokes all active sessions.`
-                : `Restoring ${suspendTarget?.username || suspendTarget?.email} re-enables sign-in access.`}
+              {suspendTarget()?.is_active
+                ? `Suspending ${suspendTarget()?.username || suspendTarget()?.email} immediately revokes all active sessions.`
+                : `Restoring ${suspendTarget()?.username || suspendTarget()?.email} re-enables sign-in access.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="suspend-reason">Audit reason (optional)</Label>
+          <div class="grid gap-2">
+            <Label for="suspend-reason">Audit reason (optional)</Label>
             <Input
               id="suspend-reason"
-              value={suspendReason}
-              onChange={(e) => setSuspendReason(e.target.value)}
+              value={suspendReason()}
+              onInput={(e) => setSuspendReason(e.currentTarget.value)}
               placeholder="e.g. Chargeback / spam abuse"
             />
           </div>
@@ -322,68 +354,68 @@ export function TenantsTab({ onMutated }: { onMutated: () => void }) {
             <Button type="button" variant="outline" onClick={() => setSuspendTarget(null)}>Cancel</Button>
             <Button
               type="button"
-              variant={suspendTarget?.is_active ? "destructive" : "default"}
+              variant={suspendTarget()?.is_active ? "destructive" : "default"}
               onClick={handleSuspend}
-              disabled={busy}
+              disabled={busy()}
             >
-              {busy ? "Saving…" : suspendTarget?.is_active ? "Confirm Suspend" : "Confirm Restore"}
+              {busy() ? "Saving…" : suspendTarget()?.is_active ? "Confirm Suspend" : "Confirm Restore"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Bonus Quota Dialog */}
-      <Dialog open={!!quotaTarget} onOpenChange={(o) => !o && setQuotaTarget(null)}>
+      <Dialog open={!!quotaTarget()} onOpenChange={(o) => { if (!o) setQuotaTarget(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Adjust Bonus Quota</DialogTitle>
             <DialogDescription>
-              Add extra reels or carousels for {quotaTarget?.username || quotaTarget?.email} on top of their plan limit.
+              Add extra reels or carousels for {quotaTarget()?.username || quotaTarget()?.email} on top of their plan limit.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="bonus-reels">Add Reels</Label>
-              <Input id="bonus-reels" type="number" value={bonusReels} onChange={(e) => setBonusReels(e.target.value)} />
+          <div class="grid grid-cols-2 gap-3">
+            <div class="grid gap-1.5">
+              <Label for="bonus-reels">Add Reels</Label>
+              <Input id="bonus-reels" type="number" value={bonusReels()} onInput={(e) => setBonusReels(e.currentTarget.value)} />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bonus-carousels">Add Carousels</Label>
-              <Input id="bonus-carousels" type="number" value={bonusCarousels} onChange={(e) => setBonusCarousels(e.target.value)} />
+            <div class="grid gap-1.5">
+              <Label for="bonus-carousels">Add Carousels</Label>
+              <Input id="bonus-carousels" type="number" value={bonusCarousels()} onInput={(e) => setBonusCarousels(e.currentTarget.value)} />
             </div>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="bonus-reason">Reason</Label>
-            <Input id="bonus-reason" value={bonusReason} onChange={(e) => setBonusReason(e.target.value)} placeholder="e.g. Incident compensation" />
+          <div class="grid gap-1.5">
+            <Label for="bonus-reason">Reason</Label>
+            <Input id="bonus-reason" value={bonusReason()} onInput={(e) => setBonusReason(e.currentTarget.value)} placeholder="e.g. Incident compensation" />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setQuotaTarget(null)}>Cancel</Button>
-            <Button type="button" onClick={handleBonusQuota} disabled={busy}>{busy ? "Applying…" : "Apply Bonus"}</Button>
+            <Button type="button" onClick={handleBonusQuota} disabled={busy()}>{busy() ? "Applying…" : "Apply Bonus"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Support Impersonation Dialog */}
-      <Dialog open={!!impTarget} onOpenChange={(o) => !o && setImpTarget(null)}>
+      <Dialog open={!!impTarget()} onOpenChange={(o) => { if (!o) setImpTarget(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Start Audited Support Impersonation</DialogTitle>
             <DialogDescription>
-              Issues a 15-minute read-only session as @{impTarget?.username || impTarget?.email}. Every write action is blocked and this session is logged.
+              Issues a 15-minute read-only session as @{impTarget()?.username || impTarget()?.email}. Every write action is blocked and this session is logged.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="imp-reason">Support Ticket / Reason (min 10 characters)</Label>
+          <div class="grid gap-1.5">
+            <Label for="imp-reason">Support Ticket / Reason (min 10 characters)</Label>
             <Input
               id="imp-reason"
-              value={impReason}
-              onChange={(e) => setImpReason(e.target.value)}
+              value={impReason()}
+              onInput={(e) => setImpReason(e.currentTarget.value)}
               placeholder="Ticket #SUP-1042: Investigating failed YouTube publish"
             />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setImpTarget(null)}>Cancel</Button>
-            <Button type="button" onClick={handleImpersonate} disabled={busy || impReason.trim().length < 10}>
-              {busy ? "Starting…" : "Start Read-Only Session"}
+            <Button type="button" onClick={handleImpersonate} disabled={busy() || impReason().trim().length < 10}>
+              {busy() ? "Starting…" : "Start Read-Only Session"}
             </Button>
           </DialogFooter>
         </DialogContent>

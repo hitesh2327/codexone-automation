@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import {
   Check,
   CreditCard,
@@ -7,8 +7,8 @@ import {
   Loader2,
   Lock,
   Zap,
-} from "lucide-react";
-import { toast } from "sonner";
+} from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
@@ -86,16 +86,16 @@ const inr = (n: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigit
 
 export default function SubscriptionPage() {
   const { user, patchUser } = useAuth();
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [currentTier, setCurrentTier] = useState<string>(user?.subscription_tier || "free");
-  const [status, setStatus] = useState<StatusResponse | null>(null);
-  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
-  const [gst, setGst] = useState<{ enabled: boolean; rate: number }>({ enabled: false, rate: 18 });
-  const [interval, setInterval] = useState<"month" | "year">("month");
-  const [loading, setLoading] = useState(true);
-  const [busyPlan, setBusyPlan] = useState<string | null>(null);
-  const [canceling, setCanceling] = useState(false);
-  const [reviewing, setReviewing] = useState<Plan | null>(null);
+  const [plans, setPlans] = createSignal<Plan[]>([]);
+  const [currentTier, setCurrentTier] = createSignal<string>(user()?.subscription_tier || "free");
+  const [status, setStatus] = createSignal<StatusResponse | null>(null);
+  const [paymentsEnabled, setPaymentsEnabled] = createSignal(false);
+  const [gst, setGst] = createSignal<{ enabled: boolean; rate: number }>({ enabled: false, rate: 18 });
+  const [interval, setInterval] = createSignal<"month" | "year">("month");
+  const [loading, setLoading] = createSignal(true);
+  const [busyPlan, setBusyPlan] = createSignal<string | null>(null);
+  const [canceling, setCanceling] = createSignal(false);
+  const [reviewing, setReviewing] = createSignal<Plan | null>(null);
 
   async function refreshStatus() {
     const st = await api<StatusResponse>("/api/subscription/status");
@@ -106,7 +106,7 @@ export default function SubscriptionPage() {
     return st;
   }
 
-  useEffect(() => {
+  createEffect(() => {
     Promise.all([
       api<PlansResponse>("/api/subscription/plans"),
       api<StatusResponse>("/api/subscription/status").catch(() => null),
@@ -124,19 +124,19 @@ export default function SubscriptionPage() {
         toast.error(err instanceof ApiError ? err.message : "Failed to load plans");
       })
       .finally(() => setLoading(false));
-  }, []);
+  });
 
   async function handleSelectPlan(plan: Plan) {
-    if (status?.change_scheduled) {
+    if (status()?.change_scheduled) {
       toast.info("A plan change is already scheduled for your renewal date.");
       return;
     }
-    if (!paymentsEnabled) {
-      // local development can still switch instantly (BILLING_DEV_INSTANT); elsewhere this explains why not
+    if (!paymentsEnabled()) {
       setBusyPlan(plan.id);
       try {
         const res = await api<{ tier: string; status: string; message: string }>("/api/subscription/checkout", {
-          method: "POST", body: { plan_id: plan.id, interval },
+          method: "POST",
+          body: { plan_id: plan.id, interval: interval() },
         });
         setCurrentTier(res.tier);
         patchUser({ subscription_tier: res.tier, subscription_status: res.status });
@@ -148,7 +148,7 @@ export default function SubscriptionPage() {
       }
       return;
     }
-    setReviewing(plan);   // billing details, then the itemised quote with GST, then Razorpay
+    setReviewing(plan);
   }
 
   async function handleCancel() {
@@ -165,12 +165,20 @@ export default function SubscriptionPage() {
     }
   }
 
-  const statusKey = status?.status ?? "active";
-  const renews = status?.renews_at ? new Date(status.renews_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }) : null;
+  const statusKey = () => status()?.status ?? "active";
+  const renews = () =>
+    status()?.renews_at
+      ? new Date(status()!.renews_at!).toLocaleDateString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : null;
 
   return (
     <AppShell>
-      <div className="mx-auto grid max-w-[72rem] gap-8 px-4 py-6 md:px-8 md:py-9">
+      <div class="mx-auto grid max-w-[72rem] gap-8 px-4 py-6 md:px-8 md:py-9">
         <PageHeader
           index="06"
           eyebrow="Billing"
@@ -179,63 +187,70 @@ export default function SubscriptionPage() {
         />
 
         {/* Current status banner */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card/40 p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Crown className="size-5" aria-hidden />
+        <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card/40 p-5">
+          <div class="flex items-center gap-3">
+            <div class="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Crown class="size-5" aria-hidden />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Current plan</span>
-                <span className="font-heading font-semibold text-foreground">
-                  {currentTier}
+              <div class="flex items-center gap-2">
+                <span class="text-sm text-muted-foreground">Current plan</span>
+                <span class="font-heading font-semibold text-foreground">
+                  {currentTier()}
                 </span>
-                <span className={cn("inline-flex h-5 items-center gap-1.5 rounded-[4px] border px-1.5 text-[11px] leading-none font-medium",
-                  TAG[statusKey]?.tag ?? TAG.canceled.tag)}>
-                  <span aria-hidden className={cn("size-1.5 rounded-[1px]", TAG[statusKey]?.dot ?? TAG.canceled.dot)} />
-                  {STATUS_LABEL[statusKey] ?? statusKey}
+                <span
+                  class={cn(
+                    "inline-flex h-5 items-center gap-1.5 rounded-[4px] border px-1.5 text-[11px] leading-none font-medium",
+                    TAG[statusKey()]?.tag ?? TAG.canceled.tag
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    class={cn("size-1.5 rounded-[1px]", TAG[statusKey()]?.dot ?? TAG.canceled.dot)}
+                  />
+                  {STATUS_LABEL[statusKey()] ?? statusKey()}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {renews
-                  ? statusKey === "canceling"
-                    ? `Your plan stays active until ${renews}, then moves to Free.`
-                    : statusKey === "changing"
-                      ? `Your new plan starts on ${renews}, when this paid period ends.`
-                      : `Renews on ${renews}.`
+              <p class="text-xs text-muted-foreground">
+                {renews()
+                  ? statusKey() === "canceling"
+                    ? `Your plan stays active until ${renews()}, then moves to Free.`
+                    : statusKey() === "changing"
+                    ? `Your new plan starts on ${renews()}, when this paid period ends.`
+                    : `Renews on ${renews()}.`
                   : "Choose a plan below to start posting automatically."}
               </p>
-              {usageLine(status?.usage) && (
-                <p className="mt-1 text-xs tabular-nums text-foreground/80">{usageLine(status?.usage)}</p>
-              )}
+              <Show when={usageLine(status()?.usage)}>
+                <p class="mt-1 text-xs tabular-nums text-foreground/80">{usageLine(status()?.usage)}</p>
+              </Show>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            {paymentsEnabled ? (
-              <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-                <Lock className="size-3.5 text-ok" aria-hidden />
+          <div class="flex items-center gap-4">
+            {paymentsEnabled() ? (
+              <div class="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+                <Lock class="size-3.5 text-ok" aria-hidden />
                 <span>Payments by Razorpay</span>
               </div>
             ) : (
-              <span className="font-mono text-xs text-wait">Payments aren't set up yet</span>
+              <span class="font-mono text-xs text-wait">Payments aren't set up yet</span>
             )}
-            {status?.has_subscription && statusKey !== "canceling" && statusKey !== "changing" && (
-              <Button variant="ghost" size="sm" onClick={handleCancel} disabled={canceling}>
-                {canceling ? <Loader2 className="size-4 animate-spin" /> : "Cancel subscription"}
+            <Show when={status()?.has_subscription && statusKey() !== "canceling" && statusKey() !== "changing"}>
+              <Button variant="ghost" size="sm" onClick={handleCancel} disabled={canceling()}>
+                {canceling() ? <Loader2 class="size-4 animate-spin" /> : "Cancel subscription"}
               </Button>
-            )}
+            </Show>
           </div>
         </div>
 
         {/* Monthly vs Yearly Switch */}
-        <div className="flex flex-col items-center justify-center gap-3 pt-2">
-          <div className="inline-flex rounded-lg border border-border bg-raised p-1">
+        <div class="flex flex-col items-center justify-center gap-3 pt-2">
+          <div class="inline-flex rounded-lg border border-border bg-raised p-1">
             <button
               type="button"
               onClick={() => setInterval("month")}
-              className={cn(
+              class={cn(
                 "rounded-md px-4 py-1.5 text-sm font-medium transition-colors duration-(--dur-fast) touch:h-10",
-                interval === "month"
+                interval() === "month"
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               )}
@@ -245,15 +260,15 @@ export default function SubscriptionPage() {
             <button
               type="button"
               onClick={() => setInterval("year")}
-              className={cn(
+              class={cn(
                 "flex items-center gap-1.5 rounded-md px-4 py-1.5 text-sm font-medium transition-colors duration-(--dur-fast) touch:h-10",
-                interval === "year"
+                interval() === "year"
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
               Yearly
-              <span className="rounded-[4px] border border-ok/35 bg-ok/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-ok">
+              <span class="rounded-[4px] border border-ok/35 bg-ok/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-ok">
                 2 months free
               </span>
             </button>
@@ -261,131 +276,138 @@ export default function SubscriptionPage() {
         </div>
 
         {/* Plan Cards Grid */}
-        {loading ? (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="shimmer h-96 rounded-xl border border-border" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            {plans.map((plan) => {
-              const isCurrent = currentTier.toLowerCase() === plan.id.toLowerCase();
-              const price = interval === "year" ? Math.round(plan.price_inr_yearly / 12) : plan.price_inr_monthly;
-              const isBusy = busyPlan === plan.id;
+        <Show
+          when={!loading()}
+          fallback={
+            <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+              <For each={[1, 2, 3, 4]}>
+                {() => <div class="shimmer h-96 rounded-xl border border-border" />}
+              </For>
+            </div>
+          }
+        >
+          <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <For each={plans()}>
+              {(plan) => {
+                const isCurrent = () => currentTier().toLowerCase() === plan.id.toLowerCase();
+                const price = () =>
+                  interval() === "year" ? Math.round(plan.price_inr_yearly / 12) : plan.price_inr_monthly;
+                const isBusy = () => busyPlan() === plan.id;
 
-              return (
-                <div
-                  key={plan.id}
-                  className={cn(
-                    "relative flex flex-col justify-between rounded-xl border p-6 transition-colors duration-(--dur-fast)",
-                    plan.popular ? "border-primary/60 bg-selected" : "border-border bg-card/40 hover:border-rule"
-                  )}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <span className="inline-flex h-5 items-center rounded-[4px] bg-primary px-2 text-[11px] font-medium leading-none text-primary-foreground">
-                        {plan.badge}
-                      </span>
-                    </div>
-                  )}
-
-                  <div>
-                    <div className="flex items-baseline justify-between">
-                      <h3 className="font-heading text-xl font-bold tracking-tight">{plan.name}</h3>
-                      {!plan.popular && (
-                        <span className="font-mono text-[11px] text-muted-foreground">{plan.badge}</span>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex items-baseline gap-1">
-                      <span className="font-heading text-4xl font-extrabold tracking-tight">₹{inr(price)}</span>
-                      <span className="text-xs text-muted-foreground">/ month{gst.enabled ? " + GST" : ""}</span>
-                    </div>
-                    {interval === "year" && (
-                      <p className="mt-1 font-mono text-[11px] text-signal">
-                        Billed ₹{inr(plan.price_inr_yearly)}/yr annually{gst.enabled ? " + GST" : ""}
-                      </p>
+                return (
+                  <div
+                    class={cn(
+                      "relative flex flex-col justify-between rounded-xl border p-6 transition-colors duration-(--dur-fast)",
+                      plan.popular ? "border-primary/60 bg-selected" : "border-border bg-card/40 hover:border-rule"
                     )}
-                    {gst.enabled && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">{gst.rate}% GST for customers in India</p>
+                  >
+                    {plan.popular && (
+                      <div class="absolute -top-3 left-1/2 -translate-x-1/2">
+                        <span class="inline-flex h-5 items-center rounded-[4px] bg-primary px-2 text-[11px] font-medium leading-none text-primary-foreground">
+                          {plan.badge}
+                        </span>
+                      </div>
                     )}
 
-                    <div className="my-6 border-t border-rule" />
+                    <div>
+                      <div class="flex items-baseline justify-between">
+                        <h3 class="font-heading text-xl font-bold tracking-tight">{plan.name}</h3>
+                        {!plan.popular && (
+                          <span class="font-mono text-[11px] text-muted-foreground">{plan.badge}</span>
+                        )}
+                      </div>
 
-                    <div className="mb-3 flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
-                      <Zap className="size-4 text-muted-foreground" aria-hidden />
-                      <span>{plan.quota.reels ? `${plan.quota.reels} reels + ` : ""}{plan.quota.carousels} carousels / month</span>
+                      <div class="mt-4 flex items-baseline gap-1">
+                        <span class="font-heading text-4xl font-extrabold tracking-tight">₹{inr(price())}</span>
+                        <span class="text-xs text-muted-foreground">/ month{gst().enabled ? " + GST" : ""}</span>
+                      </div>
+                      {interval() === "year" && (
+                        <p class="mt-1 font-mono text-[11px] text-signal">
+                          Billed ₹{inr(plan.price_inr_yearly)}/yr annually{gst().enabled ? " + GST" : ""}
+                        </p>
+                      )}
+                      {gst().enabled && (
+                        <p class="mt-1 text-[11px] text-muted-foreground">{gst().rate}% GST for customers in India</p>
+                      )}
+
+                      <div class="my-6 border-t border-rule" />
+
+                      <div class="mb-3 flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
+                        <Zap class="size-4 text-muted-foreground" aria-hidden />
+                        <span>{plan.quota.reels ? `${plan.quota.reels} reels + ` : ""}{plan.quota.carousels} carousels / month</span>
+                      </div>
+
+                      <ul class="grid gap-2.5 text-sm text-muted-foreground">
+                        <For each={plan.features}>
+                          {(f) => (
+                            <li class="flex items-start gap-2">
+                              <Check class="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
+                              <span>{f}</span>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
                     </div>
 
-                    <ul className="grid gap-2.5 text-sm text-muted-foreground">
-                      {plan.features.map((f, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div class="mt-8 pt-4">
+                      <Button
+                        variant={isCurrent() ? "outline" : plan.popular ? "default" : "secondary"}
+                        class="w-full py-5 text-sm font-semibold"
+                        disabled={isCurrent() || isBusy()}
+                        onClick={() => handleSelectPlan(plan)}
+                      >
+                        {isBusy() ? (
+                          <Loader2 class="size-4 animate-spin" />
+                        ) : isCurrent() ? (
+                          "Your current plan"
+                        ) : (
+                          `Choose ${plan.name}`
+                        )}
+                      </Button>
+                    </div>
                   </div>
-
-                  <div className="mt-8 pt-4">
-                    <Button
-                      variant={isCurrent ? "outline" : plan.popular ? "default" : "secondary"}
-                      className="w-full py-5 text-sm font-semibold"
-                      disabled={isCurrent || isBusy}
-                      onClick={() => handleSelectPlan(plan)}
-                    >
-                      {isBusy ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : isCurrent ? (
-                        "Your current plan"
-                      ) : (
-                        `Choose ${plan.name}`
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              }}
+            </For>
           </div>
-        )}
+        </Show>
 
         {/* Security & FAQ Section */}
-        <div className="grid gap-6 rounded-xl border border-border/80 bg-raised/20 p-6 md:grid-cols-3">
-          <div className="flex items-start gap-3">
-            <CreditCard className="mt-1 size-5 text-muted-foreground" />
+        <div class="grid gap-6 rounded-xl border border-border/80 bg-raised/20 p-6 md:grid-cols-3">
+          <div class="flex items-start gap-3">
+            <CreditCard class="mt-1 size-5 text-muted-foreground" />
             <div>
-              <h4 className="text-sm font-semibold">Secure payments by Razorpay</h4>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <h4 class="text-sm font-semibold">Secure payments by Razorpay</h4>
+              <p class="mt-1 text-xs text-muted-foreground">
                 Pay with UPI, card or netbanking. Payment details go straight to Razorpay; Mintly never sees them.
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3">
-            <Zap className="mt-1 size-5 text-muted-foreground" />
+          <div class="flex items-start gap-3">
+            <Zap class="mt-1 size-5 text-muted-foreground" />
             <div>
-              <h4 className="text-sm font-semibold">Fair plan changes</h4>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <h4 class="text-sm font-semibold">Fair plan changes</h4>
+              <p class="mt-1 text-xs text-muted-foreground">
                 Upgrades start now and you pay only the difference for the time left. Downgrades start when your paid period ends.
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3">
-            <HelpCircle className="mt-1 size-5 text-muted-foreground" />
+          <div class="flex items-start gap-3">
+            <HelpCircle class="mt-1 size-5 text-muted-foreground" />
             <div>
-              <h4 className="text-sm font-semibold">Cancel anytime</h4>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <h4 class="text-sm font-semibold">Cancel anytime</h4>
+              <p class="mt-1 text-xs text-muted-foreground">
                 No lock-in. Cancel and keep your plan until the end of the period you've paid for.
               </p>
             </div>
           </div>
         </div>
       </div>
-      <LegalLinks className="mx-auto max-w-[72rem] px-4 pb-8 text-xs text-muted-foreground md:px-8" />
+      <LegalLinks class="mx-auto max-w-[72rem] px-4 pb-8 text-xs text-muted-foreground md:px-8" />
       <PlanReviewDialog
-        plan={reviewing}
-        interval={interval}
-        open={reviewing !== null}
+        plan={reviewing()}
+        interval={interval()}
+        open={reviewing() !== null}
         onOpenChange={(o) => { if (!o) setReviewing(null); }}
         onDone={() => { refreshStatus().catch(() => undefined); }}
       />

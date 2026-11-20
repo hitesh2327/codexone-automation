@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { CreditCard, FileText, LayoutDashboard, LogOut, ScrollText, Settings2, ShieldCheck, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { A, useLocation } from "@solidjs/router";
+import { CreditCard, FileText, LayoutDashboard, LogOut, ScrollText, Settings2, ShieldCheck, Sparkles } from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { SupportImpersonationBanner } from "@/components/admin/SupportImpersonationBanner";
 import { Logo } from "@/components/logo";
@@ -48,52 +48,57 @@ const MONO = "text-xs font-medium text-muted-foreground";
 // ---------------------------------------------------------------------------------------------
 // Desktop navigation: an index, not a list of pills
 // ---------------------------------------------------------------------------------------------
-function SideNav({ isAdmin }: { isAdmin: boolean }) {
-  const grouped = buildGrouped(isAdmin);
+function SideNav(props: { isAdmin: boolean }) {
+  const location = useLocation();
+  const grouped = () => buildGrouped(props.isAdmin);
+
   return (
-    <nav aria-label="Main" className="grid gap-6">
-      {grouped.map((g) => (
-        <div key={g.label} className="grid gap-0.5">
-          <p className={cn(MONO, "mb-1.5 flex items-center gap-2 px-3")} aria-hidden>
-            {g.label}<span className="h-px flex-1 bg-border" />
-          </p>
-          {g.items.map(({ to, label, icon: Icon, ready, n }) =>
-            ready ? (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  cn(
-                    "group/nav relative flex h-9 items-center gap-3 rounded-md pr-2.5 pl-3 text-sm transition-colors duration-(--dur-fast)",
-                    isActive ? "font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
+    <nav aria-label="Main" class="grid gap-6">
+      <For each={grouped()}>
+        {(g) => (
+          <div class="grid gap-0.5">
+            <p class={cn(MONO, "mb-1.5 flex items-center gap-2 px-3")} aria-hidden>
+              {g.label}<span class="h-px flex-1 bg-border" />
+            </p>
+            <For each={g.items}>
+              {({ to, label, icon: Icon, ready, n }) => {
+                const isActive = () => location.pathname.startsWith(to);
+                return ready ? (
+                  <A
+                    href={to}
+                    class={cn(
+                      "group/nav relative flex h-9 items-center gap-3 rounded-md pr-2.5 pl-3 text-sm transition-colors duration-(--dur-fast)",
+                      isActive() ? "font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground"
+                    )}
+                  >
                     {/* the bookmark: a signal tab on the sidebar's edge */}
-                    <span aria-hidden className={cn("absolute top-1.5 bottom-1.5 -left-4 w-[3px] rounded-r-[2px] bg-signal transition-opacity duration-(--dur-base)", isActive ? "opacity-100" : "opacity-0")} />
-                    <span aria-hidden className={cn("w-5 font-mono text-[11px] tabular-nums", isActive ? "text-signal" : "text-muted-foreground")}>{n}</span>
-                    <span className="flex-1">{label}</span>
-                    <Icon aria-hidden className={cn("size-4 shrink-0", isActive ? "text-primary" : "opacity-55 group-hover/nav:opacity-90")} />
-                  </>
-                )}
-              </NavLink>
-            ) : (
-              <span
-                key={to}
-                title="Coming in a later phase"
-                aria-disabled
-                className="flex h-9 cursor-not-allowed items-center gap-3 pr-2.5 pl-3 text-sm text-muted-foreground/75"
-              >
-                <span aria-hidden className="w-5 font-mono text-[11px] tabular-nums">{n}</span>
-                <span className="flex-1">{label}</span>
-                <span className="rounded-[3px] border border-dashed border-border px-1 font-mono text-[9px] tracking-[0.14em] uppercase">soon</span>
-              </span>
-            ),
-          )}
-        </div>
-      ))}
+                    <span
+                      aria-hidden
+                      class={cn(
+                        "absolute top-1.5 bottom-1.5 -left-4 w-[3px] rounded-r-[2px] bg-signal transition-opacity duration-(--dur-base)",
+                        isActive() ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                    <span aria-hidden class={cn("w-5 font-mono text-[11px] tabular-nums", isActive() ? "text-signal" : "text-muted-foreground")}>{n}</span>
+                    <span class="flex-1">{label}</span>
+                    <Icon aria-hidden class={cn("size-4 shrink-0", isActive() ? "text-primary" : "opacity-55 group-hover/nav:opacity-90")} />
+                  </A>
+                ) : (
+                  <span
+                    title="Coming in a later phase"
+                    aria-disabled
+                    class="flex h-9 cursor-not-allowed items-center gap-3 pr-2.5 pl-3 text-sm text-muted-foreground/75"
+                  >
+                    <span aria-hidden class="w-5 font-mono text-[11px] tabular-nums">{n}</span>
+                    <span class="flex-1">{label}</span>
+                    <span class="rounded-[3px] border border-dashed border-border px-1 font-mono text-[9px] tracking-[0.14em] uppercase">soon</span>
+                  </span>
+                );
+              }}
+            </For>
+          </div>
+        )}
+      </For>
     </nav>
   );
 }
@@ -116,58 +121,75 @@ const SLOT: Record<SlotState, { word: string; dot: string }> = {
 };
 
 function useToday() {
-  const [now, setNow] = useState(() => Date.now());
-  const [slots, setSlots] = useState<Slot[] | null>(null);
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    const load = () => {
-      if (document.hidden) return;
-      getSlots(ctrl.signal).then((r) => setSlots(Array.isArray(r?.slots) ? r.slots : null)).catch(() => {});
-    };
-    load();
-    const t = setInterval(load, 5 * 60000);
-    return () => { clearInterval(t); ctrl.abort(); };
-  }, []);
-  const today = IST_DATE.format(now);
-  return { now, today: slots?.filter((s) => s.date === today) ?? null };
+  const [now, setNow] = createSignal(Date.now());
+  const [slots, setSlots] = createSignal<Slot[] | null>(null);
+
+  const t1 = setInterval(() => setNow(Date.now()), 30000);
+  onCleanup(() => clearInterval(t1));
+
+  const ctrl = new AbortController();
+  const load = () => {
+    if (document.hidden) return;
+    getSlots(ctrl.signal).then((r) => setSlots(Array.isArray(r?.slots) ? r.slots : null)).catch(() => {});
+  };
+  load();
+  const t2 = setInterval(load, 5 * 60000);
+  onCleanup(() => {
+    clearInterval(t2);
+    ctrl.abort();
+  });
+
+  const today = () => {
+    const s = slots();
+    const d = IST_DATE.format(now());
+    return s?.filter((x) => x.date === d) ?? null;
+  };
+
+  return { now, today };
 }
 
 function TodayStrip() {
   const { now, today } = useToday();
   return (
-    <section aria-label="Today" className="mx-3 grid gap-2 border-t border-dashed border-border pt-4">
-      <div className="flex items-baseline justify-between">
-        <span className={MONO}>{IST_DAY.format(now).replace(",", "")}</span>
-        <span className="font-mono text-xs tabular-nums text-foreground">{IST_TIME.format(now)}<span className="ml-1 text-[10px] text-muted-foreground">IST</span></span>
+    <section aria-label="Today" class="mx-3 grid gap-2 border-t border-dashed border-border pt-4">
+      <div class="flex items-baseline justify-between">
+        <span class={MONO}>{IST_DAY.format(now()).replace(",", "")}</span>
+        <span class="font-mono text-xs tabular-nums text-foreground">{IST_TIME.format(now())}<span class="ml-1 text-[10px] text-muted-foreground">IST</span></span>
       </div>
-      {today && today.length > 0 && (
-        <Link to="/generate" className="-mx-1.5 grid gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-raised" aria-label={`Today's slots: ${today.map((s) => `${s.time} ${SLOT[s.state]?.word ?? s.state}`).join(", ")}. Open Generate.`}>
-          {today.map((s) => (
-            <span key={s.slot_at} className="flex items-center gap-2 font-mono text-[11px]" aria-hidden>
-              <span className="tabular-nums text-foreground/90">{s.time}</span>
-              <span className="h-px flex-1 border-b border-dotted border-rule" />
-              <span className={cn("size-1.5 rounded-full", SLOT[s.state]?.dot ?? "bg-muted-foreground/50")} />
-              <span className="w-12 text-muted-foreground">{SLOT[s.state]?.word ?? s.state}</span>
-            </span>
-          ))}
-        </Link>
-      )}
+      <Show when={today() && today()!.length > 0}>
+        <A href="/generate" class="-mx-1.5 grid gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-raised" aria-label={`Today's slots: ${today()!.map((s) => `${s.time} ${SLOT[s.state]?.word ?? s.state}`).join(", ")}. Open Generate.`}>
+          <For each={today()!}>
+            {(s) => (
+              <span class="flex items-center gap-2 font-mono text-[11px]" aria-hidden>
+                <span class="tabular-nums text-foreground/90">{s.time}</span>
+                <span class="h-px flex-1 border-b border-dotted border-rule" />
+                <span class={cn("size-1.5 rounded-full", SLOT[s.state]?.dot ?? "bg-muted-foreground/50")} />
+                <span class="w-12 text-muted-foreground">{SLOT[s.state]?.word ?? s.state}</span>
+              </span>
+            )}
+          </For>
+        </A>
+      </Show>
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------------------------
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell(props: { children: JSX.Element }) {
   const { user, logout } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const { pathname } = useLocation();
-  const isAdmin = (user?.role === "owner" || user?.role === "admin") && !user?.impersonated_by;
-  const here = ENTRIES.find((e) => pathname.startsWith(e.to)) ?? (pathname.startsWith("/profile") ? { label: "Profile", n: "··" } : null);
-  const display = user?.name || user?.username || user?.email;
+  const [busy, setBusy] = createSignal(false);
+  const location = useLocation();
+  const isAdmin = () => {
+    const u = user();
+    return (u?.role === "owner" || u?.role === "admin") && !u?.impersonated_by;
+  };
+  const here = () =>
+    ENTRIES.find((e) => location.pathname.startsWith(e.to)) ??
+    (location.pathname.startsWith("/profile") ? { label: "Profile", n: "··" } : null);
+  const display = () => {
+    const u = user();
+    return u?.name || u?.username || u?.email;
+  };
 
   async function onLogout() {
     setBusy(true);
@@ -180,94 +202,101 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div class="min-h-dvh flex flex-col">
       <SupportImpersonationBanner />
-      <div className="min-h-0 flex-1 md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
-      {/* desktop sidebar: the column carries the surface so it runs the full page height */}
-      <div className="hidden border-r border-sidebar-border bg-sidebar md:block">
-        <aside className="sticky top-0 flex h-dvh flex-col gap-7 overflow-y-auto px-4 pt-5 pb-4">
-          <Link to="/dashboard" className="flex items-center gap-3 rounded-md px-2 py-1" aria-label="Mintly, go to Dashboard">
-            <Logo className="size-8 rounded-[9px] text-[11px]" />
-            <span className="grid leading-tight">
-              <span className="font-heading text-[15px] font-semibold tracking-tight">mintly</span>
-              <span className="text-[11px] text-muted-foreground">content desk</span>
-            </span>
-          </Link>
+      <div class="min-h-0 flex-1 md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
+        {/* desktop sidebar: the column carries the surface so it runs the full page height */}
+        <div class="hidden border-r border-sidebar-border bg-sidebar md:block">
+          <aside class="sticky top-0 flex h-dvh flex-col gap-7 overflow-y-auto px-4 pt-5 pb-4">
+            <A href="/dashboard" class="flex items-center gap-3 rounded-md px-2 py-1" aria-label="Mintly, go to Dashboard">
+              <Logo class="size-8 rounded-[9px] text-[11px]" />
+              <span class="grid leading-tight">
+                <span class="font-heading text-[15px] font-semibold tracking-tight">mintly</span>
+                <span class="text-[11px] text-muted-foreground">content desk</span>
+              </span>
+            </A>
 
-          <SideNav isAdmin={isAdmin} />
+            <SideNav isAdmin={isAdmin()} />
 
-          <div className="mt-auto grid gap-4">
-            <TodayStrip />
-            <div className="flex items-center gap-1 border-t border-border pt-3">
-              <NavLink
-                to="/profile"
-                className={({ isActive }) => cn("flex min-w-0 flex-1 items-center gap-3 rounded-md p-1.5 transition-colors duration-(--dur-fast)", isActive ? "bg-raised" : "hover:bg-raised")}
-              >
-                <UserAvatar name={user?.name} email={user?.email} version={user?.avatar_v} className="size-9" text="text-xs" />
-                <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-sm font-medium">{display}</span>
-                  <span className="block truncate text-xs text-muted-foreground">View profile</span>
-                </span>
-              </NavLink>
-              <ThemeToggle />
-              <Button variant="ghost" size="icon" onClick={onLogout} disabled={busy} aria-label="Sign out" title="Sign out">
-                <LogOut />
-              </Button>
+            <div class="mt-auto grid gap-4">
+              <TodayStrip />
+              <div class="flex items-center gap-1 border-t border-border pt-3">
+                <A
+                  href="/profile"
+                  class={cn(
+                    "flex min-w-0 flex-1 items-center gap-3 rounded-md p-1.5 transition-colors duration-(--dur-fast)",
+                    location.pathname.startsWith("/profile") ? "bg-raised" : "hover:bg-raised"
+                  )}
+                >
+                  <UserAvatar name={user()?.name} email={user()?.email} version={user()?.avatar_v} class="size-9" text="text-xs" />
+                  <span class="min-w-0 leading-tight">
+                    <span class="block truncate text-sm font-medium">{display()}</span>
+                    <span class="block truncate text-xs text-muted-foreground">View profile</span>
+                  </span>
+                </A>
+                <ThemeToggle />
+                <Button variant="ghost" size="icon" onClick={onLogout} disabled={busy()} aria-label="Sign out" title="Sign out">
+                  <LogOut class="size-4" />
+                </Button>
+              </div>
             </div>
-          </div>
-        </aside>
-      </div>
+          </aside>
+        </div>
 
-      {/* mobile top bar: where you are, and who you are */}
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur md:hidden">
-        <Link to="/dashboard" aria-label="Mintly, go to Dashboard" className="rounded-[9px]">
-          <Logo className="size-8 rounded-[9px] text-[11px]" />
-        </Link>
-        {here ? (
-          <span className="flex min-w-0 items-baseline gap-2">
-            <span aria-hidden className="font-mono text-[11px] text-signal">{here.n}</span>
-            <span className="truncate font-heading font-semibold tracking-tight">{here.label}</span>
-          </span>
-        ) : (
-          <span className="font-heading font-semibold tracking-tight">mintly</span>
-        )}
-        <NavLink to="/profile" aria-label="Your profile" className="ml-auto grid size-10 place-items-center rounded-[30%]">
-          <UserAvatar name={user?.name} email={user?.email} version={user?.avatar_v} className="size-8" text="text-xs" />
-        </NavLink>
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" onClick={onLogout} disabled={busy} aria-label="Sign out">
-          <LogOut />
-        </Button>
-      </header>
+        {/* mobile top bar: where you are, and who you are */}
+        <header class="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur md:hidden">
+          <A href="/dashboard" aria-label="Mintly, go to Dashboard" class="rounded-[9px]">
+            <Logo class="size-8 rounded-[9px] text-[11px]" />
+          </A>
+          {here() ? (
+            <span class="flex min-w-0 items-baseline gap-2">
+              <span aria-hidden class="font-mono text-[11px] text-signal">{here()!.n}</span>
+              <span class="truncate font-heading font-semibold tracking-tight">{here()!.label}</span>
+            </span>
+          ) : (
+            <span class="font-heading font-semibold tracking-tight">mintly</span>
+          )}
+          <A href="/profile" aria-label="Your profile" class="ml-auto grid size-10 place-items-center rounded-[30%]">
+            <UserAvatar name={user()?.name} email={user()?.email} version={user()?.avatar_v} class="size-8" text="text-xs" />
+          </A>
+          <ThemeToggle />
+          <Button variant="ghost" size="icon" onClick={onLogout} disabled={busy()} aria-label="Sign out">
+            <LogOut class="size-4" />
+          </Button>
+        </header>
 
-      <main className="min-w-0 pb-24 md:pb-0">{children}</main>
+        <main class="min-w-0 pb-24 md:pb-0">{props.children}</main>
 
-      {/* mobile bottom bar: only the places you can go; the active one carries the signal tab on its top edge */}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-      >
-        {ENTRIES.filter((e) => e.ready && (!e.adminOnly || isAdmin)).map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              cn(
-                "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-(--dur-fast)",
-                isActive ? "font-medium text-foreground" : "text-muted-foreground",
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span aria-hidden className={cn("absolute top-0 inset-x-4 h-0.5 rounded-b-[2px] bg-signal transition-opacity", isActive ? "opacity-100" : "opacity-0")} />
-                <Icon aria-hidden className={cn("size-[18px]", isActive && "text-primary")} />
-                {label}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+        {/* mobile bottom bar: only the places you can go; the active one carries the signal tab on its top edge */}
+        <nav
+          aria-label="Main"
+          class="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        >
+          <For each={ENTRIES.filter((e) => e.ready && (!e.adminOnly || isAdmin()))}>
+            {({ to, label, icon: Icon }) => {
+              const isActive = () => location.pathname.startsWith(to);
+              return (
+                <A
+                  href={to}
+                  class={cn(
+                    "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-(--dur-fast)",
+                    isActive() ? "font-medium text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    class={cn(
+                      "absolute top-0 inset-x-4 h-0.5 rounded-b-[2px] bg-signal transition-opacity",
+                      isActive() ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  <Icon aria-hidden class={cn("size-[18px]", isActive() && "text-primary")} />
+                  {label}
+                </A>
+              );
+            }}
+          </For>
+        </nav>
       </div>
     </div>
   );

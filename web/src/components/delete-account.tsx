@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LoaderCircle, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { createEffect, createSignal, For, onCleanup } from "solid-js";
+import { useNavigate } from "@solidjs/router";
+import { LoaderCircle, Trash2 } from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { OtpInput } from "@/components/otp-input";
 import { Button } from "@/components/ui/button";
@@ -26,35 +26,47 @@ const STAYS = [
  * Profile > Security: close the account and erase its data (DPDP right to erasure; Meta and YouTube deletion).
  * Proof first: the password, or an emailed code for accounts without one; then the word DELETE.
  */
-export function DeleteAccount({ p }: { p: Profile }) {
-  const [open, setOpen] = useState(false);
+export function DeleteAccount(props: { p: Profile }) {
+  const [open, setOpen] = createSignal(false);
   return (
-    <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+    <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
       <div>
-        <p className="font-medium">Delete your account</p>
-        <p className="text-sm text-muted-foreground">Erase your account and everything Mintly made for you. This can't be undone.</p>
+        <p class="font-medium">Delete your account</p>
+        <p class="text-sm text-muted-foreground">Erase your account and everything Mintly made for you. This can't be undone.</p>
       </div>
-      <Button variant="outline" className="text-bad hover:text-bad" onClick={() => setOpen(true)}>
-        <Trash2 aria-hidden />Delete account
+      <Button variant="outline" class="text-bad hover:text-bad" onClick={() => setOpen(true)}>
+        <Trash2 class="size-4 mr-2" aria-hidden />Delete account
       </Button>
-      <DeleteDialog p={p} open={open} onOpenChange={setOpen} />
+      <DeleteDialog p={props.p} open={open()} onOpenChange={setOpen} />
     </div>
   );
 }
 
-function DeleteDialog({ p, open, onOpenChange }: { p: Profile; open: boolean; onOpenChange: (o: boolean) => void }) {
+function DeleteDialog(props: { p: Profile; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [left, setLeft] = useState(0);
-  const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = createSignal("");
+  const [code, setCode] = createSignal("");
+  const [sent, setSent] = createSignal(false);
+  const [left, setLeft] = createSignal(0);
+  const [typed, setTyped] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
 
-  useEffect(() => { if (!open) { setPassword(""); setCode(""); setTyped(""); setError(null); } }, [open]);
-  useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((n) => n - 1), 1000); return () => clearTimeout(t); }, [left]);
+  createEffect(() => {
+    if (!props.open) {
+      setPassword("");
+      setCode("");
+      setTyped("");
+      setError(null);
+    }
+  });
+
+  createEffect(() => {
+    if (left() <= 0) return;
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    onCleanup(() => clearTimeout(t));
+  });
 
   async function sendCode() {
     setBusy(true);
@@ -63,7 +75,7 @@ function DeleteDialog({ p, open, onOpenChange }: { p: Profile; open: boolean; on
       const r = await api<{ cooldown?: number }>("/api/profile/delete/otp", { method: "POST" });
       setSent(true);
       setLeft(r.cooldown ?? 60);
-      toast.success(`Code sent to ${p.email}`);
+      toast.success(`Code sent to ${props.p.email}`);
     } catch (x) {
       setError(x instanceof ApiError ? x.message : "Couldn't send the code. Try again.");
     } finally {
@@ -72,17 +84,25 @@ function DeleteDialog({ p, open, onOpenChange }: { p: Profile; open: boolean; on
   }
 
   async function remove() {
-    if (p.has_password ? !password : code.length < 6) {
-      setError(p.has_password ? "Enter your password." : "Enter the 6-digit code from your email.");
+    if (props.p.has_password ? !password() : code().length < 6) {
+      setError(props.p.has_password ? "Enter your password." : "Enter the 6-digit code from your email.");
       return;
     }
-    if (typed.trim() !== "DELETE") { setError("Type DELETE to confirm."); return; }
+    if (typed().trim() !== "DELETE") {
+      setError("Type DELETE to confirm.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await api("/api/profile/delete", { method: "POST", body: { confirm: typed.trim(),
-        ...(p.has_password ? { current_password: password } : { code }) } });
-      await logout().catch(() => undefined);   // the server already ended the session
+      await api("/api/profile/delete", {
+        method: "POST",
+        body: {
+          confirm: typed().trim(),
+          ...(props.p.has_password ? { current_password: password() } : { code: code() }),
+        },
+      });
+      await logout().catch(() => undefined);
       navigate("/login", { replace: true, state: { notice: "Your account and its data were deleted." } });
     } catch (x) {
       setError(x instanceof ApiError ? x.message : "Couldn't delete the account. Nothing was changed.");
@@ -91,57 +111,90 @@ function DeleteDialog({ p, open, onOpenChange }: { p: Profile; open: boolean; on
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+    <Dialog open={props.open} onOpenChange={(o) => !busy() && props.onOpenChange(o)}>
+      <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Delete your account?</DialogTitle>
           <DialogDescription>This is permanent and can't be undone.</DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 text-sm">
-          <div className="grid gap-1.5">
-            <p className="label-mono">Deleted</p>
-            <ul className="grid gap-1">
-              {GOES.map((t) => <li key={t} className="flex gap-2"><span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-[1px] bg-bad" />{t}</li>)}
+        <div class="grid gap-4 text-sm">
+          <div class="grid gap-1.5">
+            <p class="label-mono">Deleted</p>
+            <ul class="grid gap-1">
+              <For each={GOES}>
+                {(t) => (
+                  <li class="flex gap-2">
+                    <span aria-hidden class="mt-[0.55em] size-1.5 shrink-0 rounded-[1px] bg-bad" />
+                    {t}
+                  </li>
+                )}
+              </For>
             </ul>
           </div>
-          <div className="grid gap-1.5">
-            <p className="label-mono">Kept</p>
-            <ul className="grid gap-1 text-muted-foreground">
-              {STAYS.map((t) => <li key={t} className="flex gap-2"><span aria-hidden className="mt-[0.55em] size-1.5 shrink-0 rounded-[1px] bg-muted-foreground/60" />{t}</li>)}
+          <div class="grid gap-1.5">
+            <p class="label-mono">Kept</p>
+            <ul class="grid gap-1 text-muted-foreground">
+              <For each={STAYS}>
+                {(t) => (
+                  <li class="flex gap-2">
+                    <span aria-hidden class="mt-[0.55em] size-1.5 shrink-0 rounded-[1px] bg-muted-foreground/60" />
+                    {t}
+                  </li>
+                )}
+              </For>
             </ul>
           </div>
 
-          {p.has_password ? (
-            <label className="grid gap-1.5 text-xs text-muted-foreground">Your password
-              <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
+          {props.p.has_password ? (
+            <label class="grid gap-1.5 text-xs text-muted-foreground">
+              Your password
+              <Input
+                type="password"
+                autocomplete="current-password"
+                value={password()}
+                onInput={(e) => setPassword(e.currentTarget.value)}
+                disabled={busy()}
+              />
             </label>
-          ) : sent ? (
-            <div className="grid gap-2">
-              <p className="text-xs text-muted-foreground">Enter the code we sent to {p.email}.</p>
-              <OtpInput value={code} onChange={setCode} disabled={busy} label="Code to delete your account" />
-              <button type="button" onClick={sendCode} disabled={busy || left > 0}
-                      className="justify-self-start text-xs text-primary underline-offset-4 hover:underline disabled:text-muted-foreground disabled:no-underline">
-                {left > 0 ? `Send a new code in ${left}s` : "Send a new code"}
+          ) : sent() ? (
+            <div class="grid gap-2">
+              <p class="text-xs text-muted-foreground">Enter the code we sent to {props.p.email}.</p>
+              <OtpInput value={code()} onChange={setCode} disabled={busy()} label="Code to delete your account" />
+              <button
+                type="button"
+                onClick={sendCode}
+                disabled={busy() || left() > 0}
+                class="justify-self-start text-xs text-primary underline-offset-4 hover:underline disabled:text-muted-foreground disabled:no-underline"
+              >
+                {left() > 0 ? `Send a new code in ${left()}s` : "Send a new code"}
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">You signed in with Google, so we'll email {p.email} a code to prove it's you.</p>
-              <Button variant="outline" size="sm" onClick={sendCode} disabled={busy}>Email me a code</Button>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs text-muted-foreground">You signed in with Google, so we'll email {props.p.email} a code to prove it's you.</p>
+              <Button variant="outline" size="sm" onClick={sendCode} disabled={busy()}>Email me a code</Button>
             </div>
           )}
 
-          <label className="grid gap-1.5 text-xs text-muted-foreground">Type DELETE to confirm
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} disabled={busy} className="font-mono" />
+          <label class="grid gap-1.5 text-xs text-muted-foreground">
+            Type DELETE to confirm
+            <Input
+              value={typed()}
+              onInput={(e) => setTyped(e.currentTarget.value)}
+              autocomplete="off"
+              spellcheck={false}
+              disabled={busy()}
+              class="font-mono"
+            />
           </label>
-          {error && <p role="alert" className="text-xs text-bad">{error}</p>}
+          {error() && <p role="alert" class="text-xs text-bad">{error()}</p>}
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>Keep my account</Button>
-          <Button variant="destructive" onClick={remove} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Trash2 aria-hidden />}Delete account
+          <Button variant="ghost" onClick={() => props.onOpenChange(false)} disabled={busy()}>Keep my account</Button>
+          <Button variant="destructive" onClick={remove} disabled={busy()}>
+            {busy() ? <LoaderCircle class="size-4 animate-spin mr-2" /> : <Trash2 class="size-4 mr-2" aria-hidden />}Delete account
           </Button>
         </DialogFooter>
       </DialogContent>

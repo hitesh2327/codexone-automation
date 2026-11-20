@@ -1,113 +1,87 @@
-import * as React from "react"
+import type { ComponentProps } from "solid-js"
+import { splitProps } from "solid-js"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+export function Table(props: ComponentProps<"table">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+    <div data-slot="table-container" class="relative w-full overflow-x-auto">
+      <table data-slot="table" class={cn("w-full caption-bottom text-sm", local.class)} {...rest} />
     </div>
   )
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+export function TableHeader(props: ComponentProps<"thead">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b [&_tr]:border-rule [&_tr]:hover:bg-transparent", className)}
-      {...props}
+      class={cn("[&_tr]:border-b [&_tr]:border-rule [&_tr]:hover:bg-transparent", local.class)}
+      {...rest}
     />
   )
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+export function TableBody(props: ComponentProps<"tbody">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <tbody
-      data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
-      {...props}
-    />
+    <tbody data-slot="table-body" class={cn("[&_tr:last-child]:border-0", local.class)} {...rest} />
   )
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+export function TableFooter(props: ComponentProps<"tfoot">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
-      )}
-      {...props}
+      class={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", local.class)}
+      {...rest}
     />
   )
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+export function TableRow(props: ComponentProps<"tr">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
     <tr
       data-slot="table-row"
-      className={cn(
-        "border-b border-border transition-colors duration-(--dur-fast) hover:bg-raised has-aria-expanded:bg-raised data-[state=selected]:bg-accent",
-        className
+      class={cn(
+        "border-b border-rule transition-colors hover:bg-raised/50 data-[state=selected]:bg-selected",
+        local.class
       )}
-      {...props}
+      {...rest}
     />
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+export function TableHead(props: ComponentProps<"th">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
     <th
       data-slot="table-head"
-      className={cn(
-        "h-9 px-3 text-left align-middle font-mono text-[11px] font-medium tracking-[0.14em] whitespace-nowrap text-muted-foreground uppercase [&:has([role=checkbox])]:pr-0",
-        className
+      class={cn(
+        "h-10 px-3 text-left align-middle font-medium text-muted-foreground whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        local.class
       )}
-      {...props}
+      {...rest}
     />
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+export function TableCell(props: ComponentProps<"td">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
     <td
       data-slot="table-cell"
-      className={cn(
-        "px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
-        className
-      )}
-      {...props}
+      class={cn("p-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0", local.class)}
+      {...rest}
     />
   )
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
+export function TableCaption(props: ComponentProps<"caption">) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
-      {...props}
-    />
+    <caption data-slot="table-caption" class={cn("mt-4 text-sm text-muted-foreground", local.class)} {...rest} />
   )
-}
-
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
 }

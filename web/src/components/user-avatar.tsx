@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createSignal } from "solid-js";
 
 import { avatarUrl, initials } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -15,22 +15,36 @@ function tint(seed: string): string {
  * A squircle, not a circle: the picture if there is one, otherwise the person's initials.
  * `version` is the server's avatar_v, so a new picture is a new URL and the old one never lingers.
  */
-export function UserAvatar({
-  name, email, version, className, text = "text-sm",
-}: { name?: string | null; email?: string | null; version?: number | null; className?: string; text?: string }) {
-  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
-  const src = avatarUrl(version);
-  const broken = !!src && brokenSrc === src;
+export function UserAvatar(props: {
+  name?: string | null;
+  email?: string | null;
+  version?: number | null;
+  class?: string;
+  className?: string;
+  text?: string;
+}) {
+  const [brokenSrc, setBrokenSrc] = createSignal<string | null>(null);
+  const src = () => avatarUrl(props.version);
+  const broken = () => {
+    const s = src();
+    return !!s && brokenSrc() === s;
+  };
 
   return (
     <span
-      className={cn("relative inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-[30%] font-heading font-semibold text-[var(--brand-bg)]", text, className)}
-      style={{ background: tint(name || email || "?") }}
+      class={cn("relative inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-[30%] font-heading font-semibold text-[var(--brand-bg)]", props.text || "text-sm", props.class || props.className)}
+      style={{ background: tint(props.name || props.email || "?") }}
     >
-      {src && !broken ? (
-        <img src={src} alt="" className="absolute inset-0 size-full object-cover" onError={() => setBrokenSrc(src)} draggable={false} />
+      {src() && !broken() ? (
+        <img
+          src={src()!}
+          alt=""
+          class="absolute inset-0 size-full object-cover"
+          onError={() => setBrokenSrc(src())}
+          draggable={false}
+        />
       ) : (
-        <span aria-hidden>{initials(name, email ?? "?")}</span>
+        <span aria-hidden>{initials(props.name, props.email ?? "?")}</span>
       )}
     </span>
   );

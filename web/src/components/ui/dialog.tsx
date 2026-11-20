@@ -1,165 +1,115 @@
-"use client"
-
-import * as React from "react"
+import type { ComponentProps, ParentProps } from "solid-js"
+import { splitProps, Show } from "solid-js"
 import { cn } from "cn"
-import { Dialog as DialogPrimitive } from "radix-ui"
-
+import { Dialog as KobalteDialog } from "@kobalte/core/dialog"
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { X } from "lucide-solid"
 
-function Dialog({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+export function Dialog(props: ComponentProps<typeof KobalteDialog>) {
+  return <KobalteDialog data-slot="dialog" {...props} />
 }
 
-function DialogTrigger({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+export function DialogTrigger(props: ComponentProps<typeof KobalteDialog.Trigger>) {
+  return <KobalteDialog.Trigger data-slot="dialog-trigger" {...props} />
 }
 
-function DialogPortal({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+export function DialogPortal(props: ComponentProps<typeof KobalteDialog.Portal>) {
+  return <KobalteDialog.Portal data-slot="dialog-portal" {...props} />
 }
 
-function DialogClose({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+export function DialogClose(props: ComponentProps<typeof KobalteDialog.CloseButton>) {
+  return <KobalteDialog.CloseButton data-slot="dialog-close" {...props} />
 }
 
-function DialogOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+export function DialogOverlay(props: ComponentProps<typeof KobalteDialog.Overlay>) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <DialogPrimitive.Overlay
+    <KobalteDialog.Overlay
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 isolate z-50 bg-[var(--scrim)] duration-(--dur-base) supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className
+      class={cn(
+        "fixed inset-0 isolate z-50 bg-[var(--scrim)] duration-(--dur-base) supports-backdrop-filter:backdrop-blur-[2px] data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[closed]:animate-out data-[closed]:fade-out-0",
+        local.class
       )}
-      {...props}
+      {...rest}
     />
   )
 }
 
-function DialogContent({
-  className,
-  children,
-  showCloseButton = true,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  showCloseButton?: boolean
-}) {
+export function DialogContent(
+  props: ParentProps<ComponentProps<typeof KobalteDialog.Content> & { showCloseButton?: boolean }>
+) {
+  const [local, rest] = splitProps(props, ["class", "children", "showCloseButton"])
+  const showClose = local.showCloseButton !== false
+
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content
+      <KobalteDialog.Content
         data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl border border-rule bg-popover p-6 text-sm text-popover-foreground shadow-[0_24px_64px_-16px_var(--float-shadow)] duration-(--dur-base) outline-none sm:max-w-md before:pointer-events-none before:absolute before:top-0 before:left-6 before:h-[3px] before:w-10 before:bg-signal data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
+        class={cn(
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl border border-rule bg-popover p-6 text-sm text-popover-foreground shadow-[0_24px_64px_-16px_var(--float-shadow)] duration-(--dur-base) outline-none sm:max-w-md before:pointer-events-none before:absolute before:top-0 before:left-6 before:h-[3px] before:w-10 before:bg-signal data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95 data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95",
+          local.class
         )}
-        {...props}
+        {...rest}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-3.5 right-3.5 z-10"
-              size="icon-sm"
-            >
-              <XIcon
-              />
-              <span className="sr-only">Close</span>
-            </Button>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
+        {local.children}
+        <Show when={showClose}>
+          <KobalteDialog.CloseButton
+            data-slot="dialog-close"
+            class="absolute top-3.5 right-3.5 z-10 inline-flex size-8 items-center justify-center rounded-md border border-transparent text-muted-foreground hover:bg-raised hover:text-foreground"
+          >
+            <X class="size-4" />
+            <span class="sr-only">Close</span>
+          </KobalteDialog.CloseButton>
+        </Show>
+      </KobalteDialog.Content>
     </DialogPortal>
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
-      {...props}
-    />
-  )
+export function DialogHeader(props: ComponentProps<"div">) {
+  const [local, rest] = splitProps(props, ["class"])
+  return <div data-slot="dialog-header" class={cn("flex flex-col gap-2", local.class)} {...rest} />
 }
 
-function DialogFooter({
-  className,
-  showCloseButton = false,
-  children,
-  ...props
-}: React.ComponentProps<"div"> & {
-  showCloseButton?: boolean
-}) {
+export function DialogFooter(
+  props: ParentProps<ComponentProps<"div"> & { showCloseButton?: boolean }>
+) {
+  const [local, rest] = splitProps(props, ["class", "children", "showCloseButton"])
   return (
     <div
       data-slot="dialog-footer"
-      className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        className
-      )}
-      {...props}
+      class={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", local.class)}
+      {...rest}
     >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
-        </DialogPrimitive.Close>
-      )}
+      {local.children}
+      <Show when={local.showCloseButton}>
+        <KobalteDialog.CloseButton as={Button} variant="outline">
+          Close
+        </KobalteDialog.CloseButton>
+      </Show>
     </div>
   )
 }
 
-function DialogTitle({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Title>) {
+export function DialogTitle(props: ComponentProps<typeof KobalteDialog.Title>) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <DialogPrimitive.Title
+    <KobalteDialog.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-lg leading-tight font-semibold tracking-tight", className)}
-      {...props}
+      class={cn("font-heading text-lg leading-tight font-semibold tracking-tight", local.class)}
+      {...rest}
     />
   )
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+export function DialogDescription(props: ComponentProps<typeof KobalteDialog.Description>) {
+  const [local, rest] = splitProps(props, ["class"])
   return (
-    <DialogPrimitive.Description
+    <KobalteDialog.Description
       data-slot="dialog-description"
-      className={cn(
-        "text-sm leading-relaxed text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
-        className
-      )}
-      {...props}
+      class={cn("text-sm text-muted-foreground", local.class)}
+      {...rest}
     />
   )
-}
-
-export {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogOverlay,
-  DialogPortal,
-  DialogTitle,
-  DialogTrigger,
 }

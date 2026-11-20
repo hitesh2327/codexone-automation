@@ -1,41 +1,31 @@
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Toaster as Sonner, type ToasterProps } from "solid-sonner"
 import { useTheme } from "@/lib/theme"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CheckCircle2, Info, AlertTriangle, AlertOctagon, Loader2 } from "lucide-solid"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+export { toast } from "solid-sonner"
+
+export function Toaster(props: ToasterProps) {
   const { resolved } = useTheme()
 
   return (
     <Sonner
-      theme={resolved} // follows Light / Dark / System (src/lib/theme.ts)
-      className="toaster group"
+      theme={resolved()} // follows Light / Dark / System reactive signal
+      class="toaster group"
       icons={{
-        success: (
-          <CircleCheckIcon className="size-4" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <TriangleAlertIcon className="size-4" />
-        ),
-        error: (
-          <OctagonXIcon className="size-4" />
-        ),
-        loading: (
-          <Loader2Icon className="size-4 animate-spin" />
-        ),
+        success: <CheckCircle2 class="size-4" />,
+        info: <Info class="size-4" />,
+        warning: <AlertTriangle class="size-4" />,
+        error: <AlertOctagon class="size-4" />,
+        loading: <Loader2 class="size-4 animate-spin" />,
       }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
+      style={{
+        "--normal-bg": "var(--popover)",
+        "--normal-text": "var(--popover-foreground)",
+        "--normal-border": "var(--border)",
+        "--border-radius": "var(--radius)",
+      }}
       toastOptions={{
-        classNames: {
+        classes: {
           toast: "cn-toast",
         },
       }}
@@ -43,5 +33,3 @@ const Toaster = ({ ...props }: ToasterProps) => {
     />
   )
 }
-
-export { Toaster }

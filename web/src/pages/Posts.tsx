@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, FilterX, Film, Images, Music, RefreshCw, Search } from "lucide-react";
-import { toast } from "sonner";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
+import { ArrowRight, ArrowUpRight, FilterX, Film, Images, Music, RefreshCw, Search } from "lucide-solid";
+import { toast } from "solid-sonner";
 
 import { AppShell } from "@/components/app-shell";
 import { PageHeader } from "@/components/page-header";
@@ -27,116 +27,180 @@ const STATUS_OPTIONS = ["pending", "approved", "publishing", "published", "faile
 // ---------------------------------------------------------------------------------------------
 // Pieces of a row
 // ---------------------------------------------------------------------------------------------
-function PlatformMarks({ item }: { item: Item }) {
+function PlatformMarks(props: { item: Item }) {
   return (
-    <span className="relative z-10 flex flex-wrap gap-1">
-      {item.targets.map((t) => {
-        const r = item.platforms[t];
-        const tone = r?.status === "published" ? "text-ok border-ok/40 hover:bg-ok/10"
-          : r?.status === "failed" ? "text-bad border-bad/45" : "text-muted-foreground border-border";
-        const cls = `inline-flex h-5 items-center gap-0.5 rounded-[4px] border px-1 font-mono text-[10px] font-medium tracking-wider uppercase transition-colors ${tone}`;
-        const href = safeHref(r?.url);
-        return href ? (
-          <a key={t} href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-             className={cls} title={`Open on ${t === "ig" ? "Instagram" : "YouTube"}`} aria-label={`Open on ${PLATFORM_LABEL[t]}`}>
-            {t}<ArrowUpRight className="size-3" aria-hidden />
-          </a>
-        ) : (
-          <span key={t} className={cls} title={r?.error ?? r?.status ?? "not posted yet"}>{t}</span>
-        );
-      })}
-      {!item.targets.length && <span className="text-xs text-muted-foreground">no platforms</span>}
+    <span class="relative z-10 flex flex-wrap gap-1">
+      <For each={props.item.targets}>
+        {(t) => {
+          const r = () => props.item.platforms[t];
+          const tone = () =>
+            r()?.status === "published"
+              ? "text-ok border-ok/40 hover:bg-ok/10"
+              : r()?.status === "failed"
+              ? "text-bad border-bad/45"
+              : "text-muted-foreground border-border";
+          const cls = () =>
+            `inline-flex h-5 items-center gap-0.5 rounded-[4px] border px-1 font-mono text-[10px] font-medium tracking-wider uppercase transition-colors ${tone()}`;
+          const href = () => safeHref(r()?.url);
+
+          return (
+            <Show
+              when={href()}
+              fallback={
+                <span class={cls()} title={r()?.error ?? r()?.status ?? "not posted yet"}>
+                  {t}
+                </span>
+              }
+            >
+              <a
+                href={href()}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                class={cls()}
+                title={`Open on ${t === "ig" ? "Instagram" : "YouTube"}`}
+                aria-label={`Open on ${PLATFORM_LABEL[t]}`}
+              >
+                {t}
+                <ArrowUpRight class="size-3" aria-hidden="true" />
+              </a>
+            </Show>
+          );
+        }}
+      </For>
+      <Show when={!props.item.targets.length}>
+        <span class="text-xs text-muted-foreground">no platforms</span>
+      </Show>
     </span>
   );
 }
 
 /** One format (reel, carousel or image reel) of a topic: what it is, where it stands, where it goes. */
-function Lane({ item, kind, now }: { item: Item | null; kind: Kind; now: number }) {
-  const Icon = kind === "reel" ? Film : kind === "image" ? Music : Images;
-  const name = KIND_LABEL[kind];
-  if (!item) {
-    return (
-      <div className="grid content-start gap-1.5 opacity-60">
-        <span className="label-mono flex items-center gap-1.5"><Icon className="size-3.5" aria-hidden />{name}</span>
-        <span className="text-xs text-muted-foreground">No {name.toLowerCase()} for this topic</span>
-      </div>
-    );
-  }
-  const stage = stageOf(item, formatIST(item.publish_at), now);
+function Lane(props: { item: Item | null; kind: Kind; now: number }) {
+  const Icon = () => (props.kind === "reel" ? Film : props.kind === "image" ? Music : Images);
+  const name = () => KIND_LABEL[props.kind];
+
   return (
-    <div className="grid min-w-0 content-start gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="label-mono flex items-center gap-1.5"><Icon className="size-3.5" aria-hidden />{name}</span>
-        <PlatformMarks item={item} />
-      </div>
-      <ProgressTrack stage={stage} />
-    </div>
+    <Show
+      when={props.item}
+      fallback={
+        <div class="grid content-start gap-1.5 opacity-60">
+          <span class="label-mono flex items-center gap-1.5">
+            {(() => {
+              const I = Icon();
+              return <I class="size-3.5" aria-hidden="true" />;
+            })()}
+            {name()}
+          </span>
+          <span class="text-xs text-muted-foreground">No {name().toLowerCase()} for this topic</span>
+        </div>
+      }
+    >
+      {(() => {
+        const stage = () => stageOf(props.item!, formatIST(props.item!.publish_at), props.now);
+        return (
+          <div class="grid min-w-0 content-start gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span class="label-mono flex items-center gap-1.5">
+                {(() => {
+                  const I = Icon();
+                  return <I class="size-3.5" aria-hidden="true" />;
+                })()}
+                {name()}
+              </span>
+              <PlatformMarks item={props.item!} />
+            </div>
+            <ProgressTrack stage={stage()} />
+          </div>
+        );
+      })()}
+    </Show>
   );
 }
 
 /** Tiny contact sheet of whatever media exists: reel cover first, then the first carousel slides. */
-function MediaStrip({ group, className }: { group: Group; className?: string }) {
-  const [broken, setBroken] = useState<Set<string>>(new Set());
-  const cover = group.items.reel?.media.cover;
-  const image = group.items.image?.media.image_cover;     // a 9:16 frame of the image reel
-  const slides = group.items.carousel?.media.carousel ?? [];
-  const shots = [
-    ...(cover ? [{ src: cover, shape: "aspect-[9/16]" }] : []),
-    ...(image ? [{ src: image, shape: "aspect-[9/16]" }] : []),
-    ...slides.slice(0, 2).map((src) => ({ src, shape: "aspect-[4/5]" })),
-  ].filter((s) => !broken.has(s.src));
-  if (!shots.length) return null;
-  const more = Math.max(0, slides.length - 2);
+function MediaStrip(props: { group: Group; class?: string; className?: string }) {
+  const [broken, setBroken] = createSignal<Set<string>>(new Set());
+  const cover = () => props.group.items.reel?.media.cover;
+  const image = () => props.group.items.image?.media.image_cover;
+  const slides = () => props.group.items.carousel?.media.carousel ?? [];
+  const shots = () => [
+    ...(cover() ? [{ src: cover()!, shape: "aspect-[9/16]" }] : []),
+    ...(image() ? [{ src: image()!, shape: "aspect-[9/16]" }] : []),
+    ...slides().slice(0, 2).map((src) => ({ src, shape: "aspect-[4/5]" })),
+  ].filter((s) => !broken().has(s.src));
+
+  const more = () => Math.max(0, slides().length - 2);
+
   return (
-    <div aria-hidden className={cn("flex items-end gap-1", className)}>
-      {shots.map((s) => (
-        <img key={s.src} src={s.src} alt="" loading="lazy" draggable={false}
-             onError={() => setBroken((b) => new Set(b).add(s.src))}
-             className={cn("h-14 rounded-[5px] border border-border bg-sunken object-cover", s.shape)} />
-      ))}
-      {more > 0 && <span className="pb-0.5 font-mono text-[10px] text-muted-foreground">+{more}</span>}
-    </div>
+    <Show when={shots().length > 0}>
+      <div aria-hidden="true" class={cn("flex items-end gap-1", props.class || props.className)}>
+        <For each={shots()}>
+          {(s) => (
+            <img
+              src={s.src}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              onError={() => setBroken((b) => new Set(b).add(s.src))}
+              class={cn("h-14 rounded-[5px] border border-border bg-sunken object-cover", s.shape)}
+            />
+          )}
+        </For>
+        <Show when={more() > 0}>
+          <span class="pb-0.5 font-mono text-[10px] text-muted-foreground">+{more()}</span>
+        </Show>
+      </div>
+    </Show>
   );
 }
 
-function TopicRow({ g, now, selected, onOpen }: { g: Group; now: number; selected: boolean; onOpen: () => void }) {
-  const time = formatIST(g.publish_at, false);
-  const past = new Date(g.publish_at).getTime() < now;
+function TopicRow(props: { g: Group; now: number; selected: boolean; onOpen: () => void }) {
+  const time = () => formatIST(props.g.publish_at, false);
+  const past = () => new Date(props.g.publish_at).getTime() < props.now;
+
   return (
     <li
-      className={cn(
+      class={cn(
         "group/row relative grid gap-x-6 gap-y-4 px-4 py-4 transition-colors duration-(--dur-fast) sm:px-5",
         "grid-cols-[3.75rem_minmax(0,1fr)] lg:grid-cols-[4rem_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[4rem_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_auto]",
-        selected ? "bg-selected" : "hover:bg-raised",
+        props.selected ? "bg-selected" : "hover:bg-raised",
       )}
     >
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px] bg-signal transition-opacity", selected ? "opacity-100" : "opacity-0")} />
-      <div className="grid content-start">
-        <span className={cn("font-mono text-lg leading-none font-medium tabular-nums", past ? "text-muted-foreground" : "text-foreground")}>{time}</span>
-        <span className="mt-1.5 text-xs text-muted-foreground">IST</span>
+      <span aria-hidden="true" class={cn("absolute inset-y-0 left-0 w-[3px] bg-signal transition-opacity", props.selected ? "opacity-100" : "opacity-0")} />
+      <div class="grid content-start">
+        <span class={cn("font-mono text-lg leading-none font-medium tabular-nums", past() ? "text-muted-foreground" : "text-foreground")}>
+          {time()}
+        </span>
+        <span class="mt-1.5 text-xs text-muted-foreground">IST</span>
       </div>
-      <div className="min-w-0">
-        {/* the real control: a button whose hit area is stretched over the whole row */}
+      <div class="min-w-0">
         <button
           type="button"
-          onClick={onOpen}
+          onClick={props.onOpen}
           aria-haspopup="dialog"
-          className="text-left font-heading text-[15px] leading-snug font-medium text-balance outline-none after:absolute after:inset-0 after:content-[''] group-hover/row:text-primary focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-ring sm:text-base"
+          class="text-left font-heading text-[15px] leading-snug font-medium text-balance outline-none after:absolute after:inset-0 after:content-[''] group-hover/row:text-primary focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-ring sm:text-base"
         >
-          {g.topic}
+          {props.g.topic}
         </button>
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground">
-          <span className="">{g.category}</span>
-          {g.versions > 1 && <><span aria-hidden>·</span><span>v{g.versions}</span></>}
+        <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted-foreground">
+          <span>{props.g.category}</span>
+          <Show when={props.g.versions > 1}>
+            <span aria-hidden="true">·</span>
+            <span>v{props.g.versions}</span>
+          </Show>
         </p>
       </div>
-      <div className="col-span-2 grid grid-cols-2 gap-x-5 gap-y-4 lg:col-span-2">
-        <Lane item={g.items.reel} kind="reel" now={now} />
-        {g.items.image && !g.items.carousel
-          ? <Lane item={g.items.image} kind="image" now={now} />
-          : <Lane item={g.items.carousel} kind="carousel" now={now} />}
+      <div class="col-span-2 grid grid-cols-2 gap-x-5 gap-y-4 lg:col-span-2">
+        <Lane item={props.g.items.reel ?? null} kind="reel" now={props.now} />
+        <Show
+          when={props.g.items.image && !props.g.items.carousel}
+          fallback={<Lane item={props.g.items.carousel ?? null} kind="carousel" now={props.now} />}
+        >
+          <Lane item={props.g.items.image ?? null} kind="image" now={props.now} />
+        </Show>
       </div>
-      <MediaStrip group={g} className="col-span-2 xl:col-span-1 xl:self-center" />
+      <MediaStrip group={props.g} class="col-span-2 xl:col-span-1 xl:self-center" />
     </li>
   );
 }
@@ -170,68 +234,73 @@ function byDay(groups: Group[]): Day[] {
   return out;
 }
 
-function DayMark({ day, now }: { day: Day; now: number }) {
-  const d = new Date(day.at);
-  const rel = relative(dayDiff(day.key, now));
-  const items = day.groups.reduce((n, g) => n + (g.items.reel ? 1 : 0) + (g.items.carousel ? 1 : 0) + (g.items.image ? 1 : 0), 0);
+function DayMark(props: { day: Day; now: number }) {
+  const d = () => new Date(props.day.at);
+  const rel = () => relative(dayDiff(props.day.key, props.now));
+  const items = () => props.day.groups.reduce((n, g) => n + (g.items.reel ? 1 : 0) + (g.items.carousel ? 1 : 0) + (g.items.image ? 1 : 0), 0);
+
   return (
-    <div className="flex items-baseline gap-3 lg:sticky lg:top-6 lg:grid lg:content-start lg:gap-1 lg:self-start">
-      <span className="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lg:text-5xl">{day.key.slice(8)}</span>
-      <span className="grid gap-0.5 lg:mt-1">
-        <span className="text-xs text-foreground/90">{DAY_NAME.format(d)} · {MONTH.format(d)}</span>
-        {rel && <span className={cn("text-xs", rel === "Today" ? "text-signal" : "text-muted-foreground")}>{rel}</span>}
+    <div class="flex items-baseline gap-3 lg:sticky lg:top-6 lg:grid lg:content-start lg:gap-1 lg:self-start">
+      <span class="font-heading text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums lg:text-5xl">{props.day.key.slice(8)}</span>
+      <span class="grid gap-0.5 lg:mt-1">
+        <span class="text-xs text-foreground/90">{DAY_NAME.format(d())} · {MONTH.format(d())}</span>
+        <Show when={rel()}>
+          <span class={cn("text-xs", rel() === "Today" ? "text-signal" : "text-muted-foreground")}>{rel()}</span>
+        </Show>
       </span>
-      <span className="ml-auto font-mono text-[11px] text-muted-foreground lg:mt-3 lg:ml-0">
-        {day.groups.length} {day.groups.length === 1 ? "topic" : "topics"} · {items} {items === 1 ? "post" : "posts"}
+      <span class="ml-auto font-mono text-[11px] text-muted-foreground lg:mt-3 lg:ml-0">
+        {props.day.groups.length} {props.day.groups.length === 1 ? "topic" : "topics"} · {items()} {items() === 1 ? "post" : "posts"}
       </span>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------------------------
-// The flow strip: four buckets laid out as the path a post travels, each a one-click filter
+// The flow strip
 // ---------------------------------------------------------------------------------------------
-const SUMMARY: { key: string; label: string; status: string; tone: string; bar: string; count: (c: PostsResponse["counts"]) => number }[] = [
-  { key: "approval", label: "Waiting for approval", status: "pending", tone: "text-wait", bar: "bg-wait", count: (c) => c.pending ?? 0 },
-  { key: "scheduled", label: "Approved / publishing", status: "approved", tone: "text-go", bar: "bg-go", count: (c) => (c.approved ?? 0) + (c.publishing ?? 0) },
-  { key: "live", label: "Live", status: "published", tone: "text-ok", bar: "bg-ok", count: (c) => c.published ?? 0 },
-  { key: "failed", label: "Failed", status: "failed", tone: "text-bad", bar: "bg-bad", count: (c) => c.failed ?? 0 },
+const SUMMARY = [
+  { key: "approval", label: "Waiting for approval", status: "pending", tone: "text-wait", bar: "bg-wait", count: (c: PostsResponse["counts"]) => c.pending ?? 0 },
+  { key: "scheduled", label: "Approved / publishing", status: "approved", tone: "text-go", bar: "bg-go", count: (c: PostsResponse["counts"]) => (c.approved ?? 0) + (c.publishing ?? 0) },
+  { key: "live", label: "Live", status: "published", tone: "text-ok", bar: "bg-ok", count: (c: PostsResponse["counts"]) => c.published ?? 0 },
+  { key: "failed", label: "Failed", status: "failed", tone: "text-bad", bar: "bg-bad", count: (c: PostsResponse["counts"]) => c.failed ?? 0 },
 ];
 
 export default function Posts() {
   const [params, setParams] = useSearchParams();
-  const filters: Filters = useMemo(
-    () => Object.fromEntries(["status", "platform", "category", "date_from", "date_to", "q"].map((k) => [k, params.get(k) ?? ""])),
-    [params],
-  );
-  const [data, setData] = useState<PostsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(params.get("post"));
-  const [now, setNow] = useState(() => Date.now());
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [search, setSearch] = useState(filters.q ?? "");
-  const abort = useRef<AbortController | null>(null);
-  const moreAbort = useRef<AbortController | null>(null);
-  const dataRef = useRef<PostsResponse | null>(null);
-  const loadingMoreRef = useRef(false);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  dataRef.current = data;
+  const filters = () => ({
+    status: (params.status as string) || "",
+    platform: (params.platform as string) || "",
+    category: (params.category as string) || "",
+    date_from: (params.date_from as string) || "",
+    date_to: (params.date_to as string) || "",
+    q: (params.q as string) || "",
+  });
 
-  const load = useCallback(async (quiet = false) => {
-    abort.current?.abort();
-    moreAbort.current?.abort();
-    loadingMoreRef.current = false;
+  const [data, setData] = createSignal<PostsResponse | null>(null);
+  const [loading, setLoading] = createSignal(true);
+  const [loadingMore, setLoadingMore] = createSignal(false);
+  const [error, setError] = createSignal<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = createSignal<string | null>(null);
+  const [openId, setOpenId] = createSignal<string | null>((params.post as string) || null);
+  const [now, setNow] = createSignal(Date.now());
+  const [updatedAt, setUpdatedAt] = createSignal<number | null>(null);
+  const [search, setSearch] = createSignal((params.q as string) || "");
+
+  let abortCtrl: AbortController | null = null;
+  let moreAbortCtrl: AbortController | null = null;
+  let sentinelEl: HTMLDivElement | undefined;
+
+  async function load(quiet = false) {
+    abortCtrl?.abort();
+    moreAbortCtrl?.abort();
     setLoadingMore(false);
     if (!quiet) setLoadMoreError(null);
     const ctrl = new AbortController();
-    abort.current = ctrl;
-    const loaded = dataRef.current?.groups.length ?? 0;
+    abortCtrl = ctrl;
+    const loaded = data()?.groups.length ?? 0;
     const limit = quiet ? Math.min(MAX_REFRESH_GROUPS, Math.max(PAGE_SIZE, loaded)) : PAGE_SIZE;
     try {
-      const res = await listPosts({ ...filters, limit }, ctrl.signal);
+      const res = await listPosts({ ...filters(), limit }, ctrl.signal);
       setData(res);
       setUpdatedAt(Date.now());
       setError(null);
@@ -241,19 +310,18 @@ export default function Posts() {
     } finally {
       if (!ctrl.signal.aborted) setLoading(false);
     }
-  }, [filters]);
+  }
 
-  const loadMore = useCallback(async () => {
-    const cur = dataRef.current;
-    if (!cur?.has_more || !cur.next_cursor || loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
+  async function loadMore() {
+    const cur = data();
+    if (!cur?.has_more || !cur.next_cursor || loadingMore()) return;
     setLoadingMore(true);
     setLoadMoreError(null);
-    moreAbort.current?.abort();
+    moreAbortCtrl?.abort();
     const ctrl = new AbortController();
-    moreAbort.current = ctrl;
+    moreAbortCtrl = ctrl;
     try {
-      const res = await listPosts({ ...filters, limit: PAGE_SIZE, cursor: cur.next_cursor }, ctrl.signal);
+      const res = await listPosts({ ...filters(), limit: PAGE_SIZE, cursor: cur.next_cursor }, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setData((prev) => {
         if (!prev) return res;
@@ -266,28 +334,46 @@ export default function Posts() {
       if ((e as Error).name === "AbortError") return;
       setLoadMoreError(e instanceof ApiError ? e.message : "Couldn't load more posts.");
     } finally {
-      loadingMoreRef.current = false;
       if (!ctrl.signal.aborted) setLoadingMore(false);
     }
-  }, [filters]);
+  }
 
-  // On open: apply any Telegram taps first, so both places agree, then load.
-  useEffect(() => {
+  onMount(() => {
     syncTelegram()
       .then((r) => {
         if (r.changes.length) toast.info(`Applied ${r.changes.length} Telegram update(s)`);
       })
       .catch(() => {})
       .finally(() => load(true));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
-  useEffect(() => { load(); }, [load]);
+    const poll = setInterval(() => {
+      const items = data()?.groups.flatMap((g) => Object.values(g.items)).filter(Boolean) as Item[] | undefined;
+      const busy = items?.some((i) => ACTIVE_STATUSES.includes(i.status));
+      const waiting = items?.some((i) => i.status === "pending" || i.status === "approved");
+      if ((busy || waiting) && !document.hidden) {
+        load(true);
+      }
+    }, 15000);
 
-  // Infinite scroll: pre-fetch the next page slightly before the bottom sentinel enters the viewport.
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !data?.has_more || loading || loadMoreError) return;
+    const clock = setInterval(() => setNow(Date.now()), 60000);
+
+    onCleanup(() => {
+      clearInterval(poll);
+      clearInterval(clock);
+      abortCtrl?.abort();
+      moreAbortCtrl?.abort();
+    });
+  });
+
+  createEffect(() => {
+    // Reload when filters change
+    filters();
+    load();
+  });
+
+  createEffect(() => {
+    const el = sentinelEl;
+    if (!el || !data()?.has_more || loading() || loadMoreError()) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) loadMore();
@@ -295,234 +381,337 @@ export default function Posts() {
       { rootMargin: "200px" },
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, [data?.has_more, data?.next_cursor, loading, loadMoreError, loadMore]);
-
-  // Keep fresh: quickly while something is publishing/regenerating, slowly while posts are waiting or
-  // scheduled (approvals and publishes happen in CI, not here). Paused while the tab is hidden.
-  const items = data?.groups.flatMap((g) => Object.values(g.items)).filter(Boolean) as Item[] | undefined;
-  const busy = items?.some((i) => ACTIVE_STATUSES.includes(i.status));
-  const waiting = items?.some((i) => i.status === "pending" || i.status === "approved");
-  useEffect(() => {
-    if (!busy && !waiting) return;
-    const t = setInterval(() => { if (!document.hidden) load(true); }, busy ? 8000 : 30000);
-    return () => clearInterval(t);
-  }, [busy, waiting, load]);
-
-  // Tick once a minute so "in 7h 12m" counts down without refetching.
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
-  }, []);
+    onCleanup(() => io.disconnect());
+  });
 
   // Debounced search box -> ?q=
-  useEffect(() => {
-    const t = setTimeout(() => setFilter("q", search.trim()), 300);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  createEffect(() => {
+    const q = search();
+    const t = setTimeout(() => setFilter("q", q.trim()), 300);
+    onCleanup(() => clearTimeout(t));
+  });
 
   function setFilter(key: keyof Filters | "post", value: string) {
-    // Read the live URL, not the router's render-time copy: navigations commit in a transition, so two quick
-    // changes (or Clear followed by the debounced search effect) would otherwise overwrite each other.
-    setParams(() => {
-      const next = new URLSearchParams(window.location.search);
-      if (value && value !== ANY) next.set(key, value); else next.delete(key);
-      return next;
-    }, { replace: true });
+    setParams({ [key]: value && value !== ANY ? value : undefined }, { replace: true });
   }
 
-  function open(group: Group) {
+  function openPost(group: Group) {
     const id = (group.items.reel ?? group.items.carousel ?? group.items.image)!.id;
     setOpenId(id);
     setFilter("post", id);
   }
 
-  const openGroup = data?.groups.find((g) => g.items.reel?.id === openId || g.items.carousel?.id === openId || g.items.image?.id === openId) ?? null;
-  const hasFilters = ["status", "platform", "category", "date_from", "date_to", "q"].some((k) => params.get(k));
-  const pendingCount = data?.counts.pending ?? 0;
-  const days = useMemo(() => byDay(data?.groups ?? []), [data]);
-  const clearFilters = () => { setSearch(""); setParams(openId ? { post: openId } : {}, { replace: true }); };
+  const openGroup = createMemo(() => {
+    const oid = openId();
+    if (!oid) return null;
+    return data()?.groups.find((g) => g.items.reel?.id === oid || g.items.carousel?.id === oid || g.items.image?.id === oid) ?? null;
+  });
+
+  const hasFilters = createMemo(() => ["status", "platform", "category", "date_from", "date_to", "q"].some((k) => !!params[k]));
+  const pendingCount = createMemo(() => data()?.counts.pending ?? 0);
+  const days = createMemo(() => byDay(data()?.groups ?? []));
+  const clearFilters = () => {
+    setSearch("");
+    setParams({ post: openId() ?? undefined }, { replace: true });
+  };
 
   return (
     <AppShell>
-      <div className="mx-auto grid max-w-[78rem] gap-7 px-4 py-6 md:px-8 md:py-9">
+      <div class="mx-auto grid max-w-[78rem] gap-7 px-4 py-6 md:px-8 md:py-9">
         <PageHeader
           index="02"
           eyebrow="Run of show"
           title="Posts"
-          lead={pendingCount ? `${pendingCount} waiting for approval. Nothing goes out until you say so.` : "Nothing waiting for approval"}
-          meta={updatedAt && (
-            <span className="font-mono text-[11px] text-muted-foreground" title="Refreshes by itself while posts are waiting or publishing">
-              Updated {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(updatedAt)} IST
-            </span>
-          )}
-          actions={(
-            <Button variant="outline" size="sm" onClick={() => { setLoading(true); syncTelegram().catch(() => {}).finally(() => load(true)); }}>
-              <RefreshCw className={loading ? "animate-spin" : ""} />
+          lead={pendingCount() ? `${pendingCount()} waiting for approval. Nothing goes out until you say so.` : "Nothing waiting for approval"}
+          meta={
+            <Show when={updatedAt()}>
+              <span class="font-mono text-[11px] text-muted-foreground" title="Refreshes by itself while posts are waiting or publishing">
+                Updated {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(updatedAt()!)} IST
+              </span>
+            </Show>
+          }
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLoading(true);
+                syncTelegram().catch(() => {}).finally(() => load(true));
+              }}
+            >
+              <RefreshCw class={loading() ? "animate-spin" : ""} />
               Refresh
             </Button>
-          )}
+          }
         />
 
-        {data && (
-          <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-border sm:grid-cols-[1fr_auto_1fr_auto_1fr_1fr]" role="group" aria-label="Posts by stage">
-            {SUMMARY.map((b, i) => {
-              const n = b.count(data.counts);
-              const active = filters.status === b.status;
-              return (
-                <div key={b.key} className="contents">
-                  {i > 0 && i < 3 && (
-                    <span aria-hidden className="hidden items-center text-muted-foreground/60 sm:flex"><ArrowRight className="size-4" /></span>
-                  )}
-                  <button
-                    type="button" aria-pressed={active}
-                    onClick={() => setFilter("status", active ? "" : b.status)}
-                    className={cn(
-                      "relative grid gap-1 px-4 py-4 text-left transition-colors duration-(--dur-fast) focus-visible:outline-offset-[-2px] sm:px-5",
-                      "border-border",
-                      i % 2 === 0 && "max-sm:border-r",
-                      i >= 2 && "max-sm:border-t",
-                      i === 3 && "sm:border-l sm:border-dashed sm:bg-[color-mix(in_srgb,var(--bad)_3%,transparent)]",
-                      active ? "bg-raised" : "hover:bg-raised",
-                    )}
-                  >
-                    <span aria-hidden className={cn("absolute inset-x-0 top-0 h-0.5 transition-opacity", b.bar, active ? "opacity-100" : "opacity-0")} />
-                    <span className={cn("font-mono text-[1.75rem] leading-none font-medium tabular-nums", n ? b.tone : "text-muted-foreground")}>{String(n).padStart(2, "0")}</span>
-                    <span className="label-mono">{b.label}</span>
-                  </button>
-                </div>
-              );
-            })}
+        <Show when={data()}>
+          <div class="grid grid-cols-2 overflow-hidden rounded-xl border border-border sm:grid-cols-[1fr_auto_1fr_auto_1fr_1fr]" role="group" aria-label="Posts by stage">
+            <For each={SUMMARY}>
+              {(b, i) => {
+                const n = () => b.count(data()!.counts);
+                const active = () => filters().status === b.status;
+                return (
+                  <div class="contents">
+                    <Show when={i() > 0 && i() < 3}>
+                      <span aria-hidden="true" class="hidden items-center text-muted-foreground/60 sm:flex">
+                        <ArrowRight class="size-4" />
+                      </span>
+                    </Show>
+                    <button
+                      type="button"
+                      aria-pressed={active()}
+                      onClick={() => setFilter("status", active() ? "" : b.status)}
+                      class={cn(
+                        "relative grid gap-1 px-4 py-4 text-left transition-colors duration-(--dur-fast) focus-visible:outline-offset-[-2px] sm:px-5",
+                        "border-border",
+                        i() % 2 === 0 && "max-sm:border-r",
+                        i() >= 2 && "max-sm:border-t",
+                        i() === 3 && "sm:border-l sm:border-dashed sm:bg-[color-mix(in_srgb,var(--bad)_3%,transparent)]",
+                        active() ? "bg-raised" : "hover:bg-raised",
+                      )}
+                    >
+                      <span aria-hidden="true" class={cn("absolute inset-x-0 top-0 h-0.5 transition-opacity", b.bar, active() ? "opacity-100" : "opacity-0")} />
+                      <span class={cn("font-mono text-[1.75rem] leading-none font-medium tabular-nums", n() ? b.tone : "text-muted-foreground")}>
+                        {String(n()).padStart(2, "0")}
+                      </span>
+                      <span class="label-mono">{b.label}</span>
+                    </button>
+                  </div>
+                );
+              }}
+            </For>
           </div>
-        )}
+        </Show>
 
         {/* filters */}
-        <div className="grid gap-3">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <div className="relative col-span-2 sm:w-60">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search topics" className="pl-9" aria-label="Search topics" />
+        <div class="grid gap-3">
+          <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div class="relative col-span-2 sm:w-60">
+              <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                value={search()}
+                onInput={(e) => setSearch(e.currentTarget.value)}
+                placeholder="Search topics"
+                class="pl-9"
+                aria-label="Search topics"
+              />
             </div>
-            <Select value={filters.status || ANY} onValueChange={(v) => setFilter("status", v)}>
-              <SelectTrigger className="w-full sm:w-40" aria-label="Status"><SelectValue placeholder="Status" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any status</SelectItem>
-                {STATUS_OPTIONS.map((s) => (
-                  <SelectItem key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}{data?.counts[s as keyof typeof data.counts] ? ` (${data.counts[s as keyof typeof data.counts]})` : ""}</SelectItem>
-                ))}
-              </SelectContent>
+            <Select<string>
+              value={filters().status || ANY}
+              onChange={(v) => setFilter("status", v === ANY ? "" : (String(v) ?? ""))}
+              options={[ANY, ...STATUS_OPTIONS]}
+              itemComponent={(itemProps) => {
+                const val = itemProps.item.rawValue as string;
+                return (
+                  <SelectItem item={itemProps.item}>
+                    {val === ANY
+                      ? "Any status"
+                      : `${val.charAt(0).toUpperCase() + val.slice(1)}${data()?.counts[val as keyof typeof data] ? ` (${data()?.counts[val as keyof typeof data]})` : ""}`}
+                  </SelectItem>
+                );
+              }}
+            >
+              <SelectTrigger class="w-full sm:w-40" aria-label="Status">
+                <SelectValue<string>>
+                  {(state) => {
+                    const v = state.selectedOption();
+                    if (!v || v === ANY) return "Any status";
+                    return v.charAt(0).toUpperCase() + v.slice(1);
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent />
             </Select>
-            <Select value={filters.platform || ANY} onValueChange={(v) => setFilter("platform", v)}>
-              <SelectTrigger className="w-full sm:w-36" aria-label="Platform"><SelectValue placeholder="Platform" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any platform</SelectItem>
-                <SelectItem value="ig">Instagram</SelectItem>
-                <SelectItem value="yt">YouTube</SelectItem>
-              </SelectContent>
+
+            <Select<string>
+              value={filters().platform || ANY}
+              onChange={(v) => setFilter("platform", v === ANY ? "" : (String(v) ?? ""))}
+              options={[ANY, "ig", "yt"]}
+              itemComponent={(itemProps) => {
+                const val = itemProps.item.rawValue as string;
+                return (
+                  <SelectItem item={itemProps.item}>
+                    {val === ANY ? "Any platform" : val === "ig" ? "Instagram" : "YouTube"}
+                  </SelectItem>
+                );
+              }}
+            >
+              <SelectTrigger class="w-full sm:w-36" aria-label="Platform">
+                <SelectValue<string>>
+                  {(state) => {
+                    const v = state.selectedOption();
+                    if (!v || v === ANY) return "Any platform";
+                    return v === "ig" ? "Instagram" : "YouTube";
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent />
             </Select>
-            <Select value={filters.category || ANY} onValueChange={(v) => setFilter("category", v)}>
-              <SelectTrigger className="col-span-2 w-full sm:col-span-1 sm:w-40" aria-label="Category"><SelectValue placeholder="Category" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any category</SelectItem>
-                {(data?.categories ?? []).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
+
+            <Select<string>
+              value={filters().category || ANY}
+              onChange={(v) => setFilter("category", v === ANY ? "" : (String(v) ?? ""))}
+              options={[ANY, ...(data()?.categories ?? [])]}
+              itemComponent={(itemProps) => {
+                const val = itemProps.item.rawValue as string;
+                return (
+                  <SelectItem item={itemProps.item}>
+                    {val === ANY ? "Any category" : val}
+                  </SelectItem>
+                );
+              }}
+            >
+              <SelectTrigger class="col-span-2 w-full sm:col-span-1 sm:w-40" aria-label="Category">
+                <SelectValue<string>>
+                  {(state) => {
+                    const v = state.selectedOption();
+                    if (!v || v === ANY) return "Any category";
+                    return v;
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent />
             </Select>
-            <div className="col-span-2 flex flex-col gap-2 min-[375px]:grid min-[375px]:grid-cols-[1fr_auto_1fr] min-[375px]:items-center sm:flex sm:flex-row">
-              <Input type="date" value={filters.date_from ?? ""} onChange={(e) => setFilter("date_from", e.target.value)} aria-label="From date" className="w-full sm:w-38" />
-              <span aria-hidden className="text-center font-mono text-xs text-muted-foreground min-[375px]:text-left">to</span>
-              <Input type="date" value={filters.date_to ?? ""} onChange={(e) => setFilter("date_to", e.target.value)} aria-label="To date" className="w-full sm:w-38" />
+
+            <div class="col-span-2 flex flex-col gap-2 min-[375px]:grid min-[375px]:grid-cols-[1fr_auto_1fr] min-[375px]:items-center sm:flex sm:flex-row">
+              <Input
+                type="date"
+                value={filters().date_from ?? ""}
+                onChange={(e) => setFilter("date_from", e.currentTarget.value)}
+                aria-label="From date"
+                class="w-full sm:w-38"
+              />
+              <span aria-hidden="true" class="text-center font-mono text-xs text-muted-foreground min-[375px]:text-left">
+                to
+              </span>
+              <Input
+                type="date"
+                value={filters().date_to ?? ""}
+                onChange={(e) => setFilter("date_to", e.currentTarget.value)}
+                aria-label="To date"
+                class="w-full sm:w-38"
+              />
             </div>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" className="col-span-2 sm:col-span-1" onClick={clearFilters}>
+
+            <Show when={hasFilters()}>
+              <Button variant="ghost" size="sm" class="col-span-2 sm:col-span-1" onClick={clearFilters}>
                 <FilterX />
                 Clear
               </Button>
-            )}
-            {data && (
-              <span className="col-span-2 font-mono text-[11px] text-muted-foreground sm:ml-auto" aria-live="polite">
-                {data.total != null && data.total > data.groups.length
-                  ? `${data.groups.length} of ${data.total}`
-                  : data.groups.length}{" "}
-                {(data.total ?? data.groups.length) === 1 ? "topic" : "topics"}{hasFilters ? " match" : ""}
-              </span>
-            )}
+            </Show>
+
+            <Show when={data()}>
+              {(d) => {
+                const total = () => d().total;
+                const groupsLen = () => d().groups.length;
+                return (
+                  <span class="col-span-2 font-mono text-[11px] text-muted-foreground sm:ml-auto" aria-live="polite">
+                    {total() != null && total()! > groupsLen()
+                      ? `${groupsLen()} of ${total()}`
+                      : groupsLen()}{" "}
+                    {(total() ?? groupsLen()) === 1 ? "topic" : "topics"}{hasFilters() ? " match" : ""}
+                  </span>
+                );
+              }}
+            </Show>
           </div>
         </div>
 
-        {error && (
-          <p role="alert" className="border-l-[3px] border-bad bg-bad/10 py-3 pr-4 pl-4 text-sm text-bad">{error}</p>
-        )}
+        <Show when={error()}>
+          <p role="alert" class="border-l-[3px] border-bad bg-bad/10 py-3 pr-4 pl-4 text-sm text-bad">
+            {error()}
+          </p>
+        </Show>
 
-        {loading && !data ? (
-          <div className="grid gap-px overflow-hidden rounded-xl border border-border" role="status" aria-label="Loading posts">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="grid grid-cols-[4rem_1fr] gap-6 p-5 lg:grid-cols-[4rem_1.25fr_1fr_1fr]">
-                <Skeleton className="h-5 w-12" />
-                <div className="grid gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-3 w-24" /></div>
-                <Skeleton className="hidden h-10 lg:block" /><Skeleton className="hidden h-10 lg:block" />
-              </div>
-            ))}
-          </div>
-        ) : data && !data.groups.length ? (
-          <div className="grid justify-items-start gap-3 border-t border-dashed border-border py-14 sm:grid-cols-[auto_1fr] sm:gap-x-8">
-            <span aria-hidden className="font-heading text-7xl leading-none font-bold text-transparent [-webkit-text-stroke:1px_var(--rule)]">00</span>
-            <div className="grid content-center gap-1.5">
-              <p className="font-heading text-lg font-semibold">{hasFilters ? "No posts match these filters" : "No posts yet"}</p>
-              <p className="max-w-prose text-sm text-muted-foreground">
-                {hasFilters ? "Try clearing a filter." : "New posts appear here after the daily generation runs."}
-              </p>
-              {hasFilters && (
-                <Button variant="outline" size="sm" className="mt-2 w-fit" onClick={clearFilters}><FilterX />Clear filters</Button>
+        <Show when={loading() && !data()}>
+          <div class="grid gap-px overflow-hidden rounded-xl border border-border" role="status" aria-label="Loading posts">
+            <For each={[0, 1, 2]}>
+              {() => (
+                <div class="grid grid-cols-[4rem_1fr] gap-6 p-5 lg:grid-cols-[4rem_1.25fr_1fr_1fr]">
+                  <Skeleton class="h-5 w-12" />
+                  <div class="grid gap-2"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-3 w-24" /></div>
+                  <Skeleton class="hidden h-10 lg:block" /><Skeleton class="hidden h-10 lg:block" />
+                </div>
               )}
+            </For>
+          </div>
+        </Show>
+
+        <Show when={data() && !data()!.groups.length}>
+          <div class="grid justify-items-start gap-3 border-t border-dashed border-border py-14 sm:grid-cols-[auto_1fr] sm:gap-x-8">
+            <span aria-hidden="true" class="font-heading text-7xl leading-none font-bold text-transparent [-webkit-text-stroke:1px_var(--rule)]">00</span>
+            <div class="grid content-center gap-1.5">
+              <p class="font-heading text-lg font-semibold">{hasFilters() ? "No posts match these filters" : "No posts yet"}</p>
+              <p class="max-w-prose text-sm text-muted-foreground">
+                {hasFilters() ? "Try clearing a filter." : "New posts appear here after the daily generation runs."}
+              </p>
+              <Show when={hasFilters()}>
+                <Button variant="outline" size="sm" class="mt-2 w-fit" onClick={clearFilters}>
+                  <FilterX />Clear filters
+                </Button>
+              </Show>
             </div>
           </div>
-        ) : data ? (
-          <div className="grid gap-10">
-            {days.map((day) => (
-              <section key={day.key} aria-label={`${relative(dayDiff(day.key, now)) ?? ""} ${formatIST(day.at).split(",")[0]}`.trim()}
-                       className="grid gap-4 lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-8">
-                <DayMark day={day} now={now} />
-                <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card/40">
-                  {day.groups.map((g) => (
-                    <TopicRow key={g.group_id} g={g} now={now}
-                              selected={!!openGroup && openGroup.group_id === g.group_id}
-                              onOpen={() => open(g)} />
-                  ))}
-                </ol>
-              </section>
-            ))}
-            {loadingMore && (
-              <div className="grid gap-px overflow-hidden rounded-xl border border-border" role="status" aria-label="Loading more posts">
-                {[0, 1].map((i) => (
-                  <div key={i} className="grid grid-cols-[4rem_1fr] gap-6 p-5 lg:grid-cols-[4rem_1.25fr_1fr_1fr]">
-                    <Skeleton className="h-5 w-12" />
-                    <div className="grid gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-3 w-24" /></div>
-                    <Skeleton className="hidden h-10 lg:block" /><Skeleton className="hidden h-10 lg:block" />
-                  </div>
-                ))}
+        </Show>
+
+        <Show when={data() && data()!.groups.length > 0}>
+          <div class="grid gap-10">
+            <For each={days()}>
+              {(day) => (
+                <section
+                  aria-label={`${relative(dayDiff(day.key, now())) ?? ""} ${formatIST(day.at).split(",")[0]}`.trim()}
+                  class="grid gap-4 lg:grid-cols-[7.5rem_minmax(0,1fr)] lg:gap-8"
+                >
+                  <DayMark day={day} now={now()} />
+                  <ol class="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card/40">
+                    <For each={day.groups}>
+                      {(g) => (
+                        <TopicRow
+                          g={g}
+                          now={now()}
+                          selected={!!openGroup() && openGroup()!.group_id === g.group_id}
+                          onOpen={() => openPost(g)}
+                        />
+                      )}
+                    </For>
+                  </ol>
+                </section>
+              )}
+            </For>
+            <Show when={loadingMore()}>
+              <div class="grid gap-px overflow-hidden rounded-xl border border-border" role="status" aria-label="Loading more posts">
+                <For each={[0, 1]}>
+                  {() => (
+                    <div class="grid grid-cols-[4rem_1fr] gap-6 p-5 lg:grid-cols-[4rem_1.25fr_1fr_1fr]">
+                      <Skeleton class="h-5 w-12" />
+                      <div class="grid gap-2"><Skeleton class="h-4 w-4/5" /><Skeleton class="h-3 w-24" /></div>
+                      <Skeleton class="hidden h-10 lg:block" /><Skeleton class="hidden h-10 lg:block" />
+                    </div>
+                  )}
+                </For>
               </div>
-            )}
-            {data.has_more && (
-              <div ref={sentinelRef} className="flex flex-col items-center gap-3 py-2">
-                {loadMoreError && (
-                  <p role="alert" className="text-xs text-bad">{loadMoreError}</p>
-                )}
-                <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
-                  {loadingMore ? "Loading…" : loadMoreError ? "Retry loading more" : "Load more"}
+            </Show>
+            <Show when={data()!.has_more}>
+              <div ref={sentinelEl} class="flex flex-col items-center gap-3 py-2">
+                <Show when={loadMoreError()}>
+                  <p role="alert" class="text-xs text-bad">{loadMoreError()}</p>
+                </Show>
+                <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore()}>
+                  {loadingMore() ? "Loading…" : loadMoreError() ? "Retry loading more" : "Load more"}
                 </Button>
               </div>
-            )}
+            </Show>
           </div>
-        ) : null}
+        </Show>
       </div>
 
       <PostPanel
-        group={openGroup}
-        open={!!openGroup}
+        group={openGroup()}
+        open={!!openGroup()}
         onOpenChange={(o) => { if (!o) { setOpenId(null); setFilter("post", ""); } }}
         onChanged={() => load(true)}
-        publishingEnabled={data?.publishing_enabled ?? false}
+        publishingEnabled={data()?.publishing_enabled ?? false}
       />
     </AppShell>
   );

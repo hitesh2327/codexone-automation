@@ -1,7 +1,8 @@
-import * as React from "react"
+import type { ComponentProps } from "solid-js"
+import { splitProps } from "solid-js"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
+import { Button as KobalteButton } from "@kobalte/core/button"
 
 /*
  * One button family (docs/design/design-system.md "Buttons"):
@@ -50,27 +51,19 @@ const buttonVariants = cva(
   }
 )
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot.Root : "button"
+export interface ButtonProps
+  extends ComponentProps<"button">,
+    VariantProps<typeof buttonVariants> {}
+
+export function Button(props: ButtonProps) {
+  const [local, rest] = splitProps(props, ["class", "variant", "size"])
 
   return (
-    <Comp
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
+    <KobalteButton
+      class={cn(buttonVariants({ variant: local.variant, size: local.size }), local.class)}
+      {...(rest as any)}
     />
   )
 }
 
-export { Button, buttonVariants }
+export { buttonVariants }

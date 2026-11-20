@@ -1,3 +1,4 @@
+import { For } from "solid-js";
 import { cn } from "@/lib/utils";
 import { STAGES, type Stage, type Tone } from "@/lib/stage";
 
@@ -22,31 +23,31 @@ const TEXT: Record<Tone, string> = {
  * colour, the current one is full height, the rest are hairlines. Off-path states (rejected, expired,
  * regenerating) show an empty rail. Then the stage name and one line of "what happens next".
  */
-export function ProgressTrack({ stage, compact = false }: { stage: Stage; compact?: boolean }) {
-  const { step, tone } = stage;
+export function ProgressTrack(props: { stage: Stage; compact?: boolean }) {
   return (
-    <div className="grid min-w-0 gap-1.5" role="group" aria-label={`${stage.title}. ${stage.note}`}>
-      <ol className="flex h-1.5 items-center gap-[3px]" aria-hidden>
-        {STAGES.map((name, i) => {
-          const reached = step >= 0 && i <= step;
-          const current = i === step;
-          return (
-            <li
-              key={name}
-              title={name}
-              className={cn(
-                "w-5 rounded-[1px] transition-[height,background-color] duration-(--dur-base)",
-                current ? "h-1.5" : "h-[3px]",
-                reached ? FILL[tone] : "bg-border",
-                reached && !current && tone !== "bad" && "opacity-55",
-              )}
-            />
-          );
-        })}
+    <div class="grid min-w-0 gap-1.5" role="group" aria-label={`${props.stage.title}. ${props.stage.note}`}>
+      <ol class="flex h-1.5 items-center gap-[3px]" aria-hidden>
+        <For each={STAGES}>
+          {(name, i) => {
+            const reached = () => props.stage.step >= 0 && i() <= props.stage.step;
+            const current = () => i() === props.stage.step;
+            return (
+              <li
+                title={name}
+                class={cn(
+                  "w-5 rounded-[1px] transition-[height,background-color] duration-(--dur-base)",
+                  current() ? "h-1.5" : "h-[3px]",
+                  reached() ? FILL[props.stage.tone] : "bg-border",
+                  reached() && !current() && props.stage.tone !== "bad" && "opacity-55"
+                )}
+              />
+            );
+          }}
+        </For>
       </ol>
-      <div className="grid gap-0.5">
-        <p className={cn("text-[13px] leading-tight font-medium", TEXT[tone])}>{stage.title}</p>
-        {!compact && <p className="text-xs leading-snug text-muted-foreground">{stage.note}</p>}
+      <div class="grid gap-0.5">
+        <p class={cn("text-[13px] leading-tight font-medium", TEXT[props.stage.tone])}>{props.stage.title}</p>
+        {!props.compact && <p class="text-xs leading-snug text-muted-foreground">{props.stage.note}</p>}
       </div>
     </div>
   );

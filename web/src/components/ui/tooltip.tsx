@@ -1,54 +1,36 @@
-import * as React from "react"
+import type { ComponentProps, ParentProps } from "solid-js"
+import { splitProps } from "solid-js"
 import { cn } from "cn"
-import { Tooltip as TooltipPrimitive } from "radix-ui"
+import { Tooltip as KobalteTooltip } from "@kobalte/core/tooltip"
 
-function TooltipProvider({
-  delayDuration = 0,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+export function TooltipProvider(props: ParentProps) {
+  return <>{props.children}</>
+}
+
+export function Tooltip(props: ComponentProps<typeof KobalteTooltip>) {
+  return <KobalteTooltip data-slot="tooltip" {...props} />
+}
+
+export function TooltipTrigger(props: ComponentProps<typeof KobalteTooltip.Trigger>) {
+  return <KobalteTooltip.Trigger data-slot="tooltip-trigger" {...props} />
+}
+
+export function TooltipContent(props: ComponentProps<typeof KobalteTooltip.Content>) {
+  const [local, rest] = splitProps(props, ["class", "children"])
+
   return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
-  )
-}
-
-function Tooltip({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-}
-
-function TooltipTrigger({
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
-}
-
-function TooltipContent({
-  className,
-  sideOffset = 0,
-  children,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
-  return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
+    <KobalteTooltip.Portal>
+      <KobalteTooltip.Content
         data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md border border-rule bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-[0_8px_24px_-8px_var(--float-shadow)] has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
+        class={cn(
+          "z-50 inline-flex w-fit max-w-xs items-center gap-1.5 rounded-md border border-rule bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-[0_8px_24px_-8px_var(--float-shadow)] data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95 data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95",
+          local.class
         )}
-        {...props}
+        {...rest}
       >
-        {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-popover fill-popover" />
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
+        {local.children}
+        <KobalteTooltip.Arrow class="fill-popover" />
+      </KobalteTooltip.Content>
+    </KobalteTooltip.Portal>
   )
 }
-
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger }

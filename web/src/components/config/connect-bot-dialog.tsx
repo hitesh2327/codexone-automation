@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
+import { createEffect, createSignal } from "solid-js";
+import { Bot, LoaderCircle, Send, Sparkles } from "lucide-solid";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,94 +24,87 @@ interface ConnectBotDialogProps {
 function sanitizeInitialName(raw?: string): string {
   if (!raw) return "";
   const lower = raw.toLowerCase().trim();
-  // Strip hardcoded legacy or default internal names so user is always asked for their own name
   if (lower.includes("codexonebyhitesh") || lower === "codexone assistant") {
     return "";
   }
   return raw.trim();
 }
 
-export function ConnectBotDialog({
-  open,
-  onOpenChange,
-  initialBotName = "",
-  onConfirm,
-  isConnecting = false,
-}: ConnectBotDialogProps) {
-  const [name, setName] = useState(() => sanitizeInitialName(initialBotName));
+export function ConnectBotDialog(props: ConnectBotDialogProps) {
+  const [name, setName] = createSignal(sanitizeInitialName(props.initialBotName));
 
-  useEffect(() => {
-    if (open) {
-      setName(sanitizeInitialName(initialBotName));
+  createEffect(() => {
+    if (props.open) {
+      setName(sanitizeInitialName(props.initialBotName));
     }
-  }, [open, initialBotName]);
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: SubmitEvent) => {
     e.preventDefault();
-    const clean = name.trim();
-    if (!clean || isConnecting) return;
-    onConfirm(clean);
+    const clean = name().trim();
+    if (!clean || props.isConnecting) return;
+    props.onConfirm(clean);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit} className="grid gap-4">
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent class="sm:max-w-md">
+        <form onSubmit={handleSubmit} class="grid gap-4">
           <DialogHeader>
-            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-[var(--brand-accent)]/15 text-[var(--brand-accent)]">
-              <Bot className="size-5" />
+            <div class="mb-2 flex size-10 items-center justify-center rounded-xl bg-[var(--brand-accent)]/15 text-[var(--brand-accent)]">
+              <Bot class="size-5" />
             </div>
-            <DialogTitle className="text-base font-semibold">Name Your Telegram Bot</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
+            <DialogTitle class="text-base font-semibold">Name Your Telegram Bot</DialogTitle>
+            <DialogDescription class="text-xs text-muted-foreground">
               What would you like your AI assistant bot to be called in Telegram?
-              Telegram will display this as your bot&apos;s name when you connect.
+              Telegram will display this as your bot's name when you connect.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-2 py-2">
-            <Label htmlFor="chatbot-name-input" className="text-xs font-medium">
-              Bot Name <span className="text-[var(--brand-accent)]">*</span>
+          <div class="grid gap-2 py-2">
+            <Label for="chatbot-name-input" class="text-xs font-medium">
+              Bot Name <span class="text-[var(--brand-accent)]">*</span>
             </Label>
             <Input
               id="chatbot-name-input"
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={name()}
+              onInput={(e) => setName(e.currentTarget.value)}
               placeholder="e.g. My Content Assistant"
               maxLength={64}
-              disabled={isConnecting}
-              autoFocus
-              className="text-sm"
+              disabled={props.isConnecting}
+              autofocus
+              class="text-sm"
               required
             />
-            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <Sparkles className="size-3 text-[var(--brand-accent)] shrink-0" />
+            <p class="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Sparkles class="size-3 text-[var(--brand-accent)] shrink-0" />
               1–64 characters. This name will appear on your bot profile and Telegram chats.
             </p>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter class="gap-2 sm:gap-0">
             <Button
               type="button"
               variant="ghost"
-              onClick={() => onOpenChange(false)}
-              disabled={isConnecting}
+              onClick={() => props.onOpenChange(false)}
+              disabled={props.isConnecting}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={isConnecting || !name.trim()}
-              className="gap-2"
+              disabled={props.isConnecting || !name().trim()}
+              class="gap-2"
             >
-              {isConnecting ? (
+              {props.isConnecting ? (
                 <>
-                  <LoaderCircle className="size-4 animate-spin" />
+                  <LoaderCircle class="size-4 animate-spin" />
                   Connecting…
                 </>
               ) : (
                 <>
-                  <Send className="size-4" />
+                  <Send class="size-4" />
                   Connect to Telegram
                 </>
               )}

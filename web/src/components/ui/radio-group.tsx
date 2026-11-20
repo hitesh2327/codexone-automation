@@ -1,43 +1,34 @@
-"use client"
-
-import * as React from "react"
+import type { ComponentProps } from "solid-js"
+import { splitProps } from "solid-js"
 import { cn } from "cn"
-import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
+import { RadioGroup as KobalteRadioGroup } from "@kobalte/core/radio-group"
 
-function RadioGroup({
-  className,
-  ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+export function RadioGroup(props: ComponentProps<typeof KobalteRadioGroup>) {
+  const [local, rest] = splitProps(props, ["class"])
+
   return (
-    <RadioGroupPrimitive.Root
+    <KobalteRadioGroup
       data-slot="radio-group"
-      className={cn("grid w-full gap-3", className)}
-      {...props}
+      class={cn("grid w-full gap-3", local.class)}
+      {...rest}
     />
   )
 }
 
-function RadioGroupItem({
-  className,
-  ...props
-}: React.ComponentProps<typeof RadioGroupPrimitive.Item>) {
+export function RadioGroupItem(props: ComponentProps<typeof KobalteRadioGroup.Item>) {
+  const [local, rest] = splitProps(props, ["class"])
+
   return (
-    <RadioGroupPrimitive.Item
+    <KobalteRadioGroup.Item
       data-slot="radio-group-item"
-      className={cn(
-        "group/radio-group-item peer relative flex aspect-square size-4 shrink-0 rounded-full border border-input transition-[background-color,border-color] duration-(--dur-fast) hover:border-[color-mix(in_srgb,var(--brand-text)_50%,var(--brand-bg))] group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:not-data-checked:border-input after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground group-has-[:focus-visible]/field-label:data-checked:border-primary dark:data-checked:bg-primary",
-        className
-      )}
-      {...props}
+      class={cn("group/radio-group-item peer relative flex aspect-square size-4 shrink-0 items-center justify-center rounded-full border border-input transition-[background-color,border-color] duration-(--dur-fast) hover:border-[color-mix(in_srgb,var(--brand-text)_50%,var(--brand-bg))] data-[checked]:border-primary data-[checked]:bg-primary data-[checked]:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50", local.class)}
+      {...rest}
     >
-      <RadioGroupPrimitive.Indicator
-        data-slot="radio-group-indicator"
-        className="flex size-4 items-center justify-center"
-      >
-        <span className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground" />
-      </RadioGroupPrimitive.Indicator>
-    </RadioGroupPrimitive.Item>
+      <KobalteRadioGroup.ItemInput class="sr-only" />
+      <KobalteRadioGroup.ItemControl class="size-full rounded-full" />
+      <KobalteRadioGroup.ItemIndicator class="flex size-4 items-center justify-center">
+        <span class="size-2 rounded-full bg-primary-foreground" />
+      </KobalteRadioGroup.ItemIndicator>
+    </KobalteRadioGroup.Item>
   )
 }
-
-export { RadioGroup, RadioGroupItem }
