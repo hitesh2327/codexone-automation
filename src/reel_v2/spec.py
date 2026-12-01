@@ -24,6 +24,7 @@ from src.logger import get_logger
 
 log = get_logger("reel_v2.spec")
 
+TemplateId = Literal["arch_diagram", "kinetic_story", "listicle_steps", "versus_split"]
 Tone = Literal["blue", "green", "cyan", "amber", "red", "purple", "gray", "white"]
 Icon = Literal["users", "client", "phone", "server", "router", "balancer", "service", "database",
                "cache", "queue", "storage", "cloud", "lock", "key", "brain", "doc", "gear", "globe",
@@ -103,9 +104,9 @@ class Beat(BaseModel):
     tone: Tone = Field(description="Heading color: amber=in progress, green=success, red=problem, blue/cyan=info")
     caption: str = Field(description="One-line on-screen caption, max 40 chars. Wrap 1-3 key words in *asterisks*")
     term: str = Field(default="", description="Optional terminal command typed on screen, max 32 chars, no leading $")
-    flows: list[Flow] = Field(description="Edges carrying traffic AFTER the trigger (full list, not a diff)")
+    flows: list[Flow] = Field(default_factory=list, description="Edges carrying traffic AFTER the trigger (full list, not a diff; required for arch_diagram)")
     states: list[StateChange] = Field(default_factory=list, description="Only nodes whose state changes at the trigger")
-    counters: list[Counter] = Field(description="Exactly 3 counters, same labels in every beat, values after the trigger")
+    counters: list[Counter] = Field(default_factory=list, description="3 counters (required for arch_diagram; optional for other templates)")
     on_carousel: bool = Field(description="True if this moment gets its own carousel slide (4-5 beats)")
     slide_title: str = Field(default="", description="Carousel slide title if on_carousel, max 34 chars, *emphasis* allowed")
     slide_text: str = Field(default="", description="Carousel slide paragraph if on_carousel, max 26 words, *emphasis* allowed")
@@ -126,13 +127,17 @@ class Cheat(BaseModel):
 
 class SceneSpec(BaseModel):
     topic: str
+    template_id: TemplateId = Field(
+        default="arch_diagram",
+        description="Visual layout: arch_diagram (system/DSA flow), kinetic_story (bold story/hooks), listicle_steps (numbered tips/steps), versus_split (A vs B comparison)",
+    )
     title: list[TitlePart] = Field(description="Reel/cover title split into colored parts, max 22 chars total, e.g. [Blue/blue, -/white, Green/green]")
     subtitle: str = Field(description="Second title line, max 18 chars, e.g. 'Deployment'")
     cover_lead: str = Field(description="Carousel cover line, max 18 words, *emphasis* allowed")
     groups: list[Group] = Field(default_factory=list)
-    nodes: list[Node] = Field(description="4-12 nodes")
-    edges: list[Edge]
-    initial: list[StateChange] = Field(description="State of EVERY node at the start")
+    nodes: list[Node] = Field(default_factory=list, description="4-12 nodes (required for arch_diagram; empty for other templates)")
+    edges: list[Edge] = Field(default_factory=list)
+    initial: list[StateChange] = Field(default_factory=list, description="State of EVERY node at the start (for arch_diagram)")
     beats: list[Beat] = Field(description="5-8 beats: hook, the story (one change per beat), last beat = payoff + follow CTA")
     payoff: list[TitlePart] = Field(description="Exactly 2 short payoff lines (max 16 chars each), e.g. 'Zero downtime.'/green, 'Instant rollback.'/blue")
     payoff_sub: str = Field(description="Mono summary under the payoff, max 40 chars, e.g. '1 switch · 0s down · rollback in 1s'")
@@ -333,33 +338,35 @@ def on_screen_text(s: SceneSpec) -> list[str]:
 def validate(s: SceneSpec, language: str = "en") -> list[str]:
     """Structural checks the renderer relies on (accuracy is the reviewer's job)."""
     p: list[str] = []
+    is_diagram = s.template_id == "arch_diagram"
     ids = {n.id for n in s.nodes}
     groups = {g.id for g in s.groups}
-    if len(ids) != len(s.nodes):
-        p.append("node ids must be unique")
-    if not 4 <= len(s.nodes) <= 12:
-        p.append(f"need 4-12 nodes, got {len(s.nodes)}")
-    rows: dict[int, int] = {}
-    for n in s.nodes:
-        if not 0 <= n.row <= 3:
-            p.append(f"node {n.id}: row must be 0-3")
-        rows[n.row] = rows.get(n.row, 0) + 1
-        if n.group and n.group not in groups:
-            p.append(f"node {n.id}: unknown group {n.group}")
-        if len(n.label) > LABEL_MAX:
-            p.append(f"node {n.id}: label too long (max 12)")
-    p += [f"row {r} has {c} nodes (max {MAX_ROW_NODES})" for r, c in rows.items() if c > MAX_ROW_NODES]
-    for g in s.groups:
-        grows = {n.row for n in s.nodes if n.group == g.id}
-        if len(grows) > 1:
-            p.append(f"group {g.id}: its nodes must share one row")
-        if not grows:
-            p.append(f"group {g.id} has no nodes")
     pairs = set()
-    for e in s.edges:
-        if e.src not in ids or e.dst not in ids:
-            p.append(f"edge {e.src}->{e.dst}: unknown node")
-        pairs.add((e.src, e.dst))
+    if is_diagram:
+        if len(ids) != len(s.nodes):
+            p.append("node ids must be unique")
+        if not 4 <= len(s.nodes) <= 12:
+            p.append(f"need 4-12 nodes, got {len(s.nodes)}")
+        rows: dict[int, int] = {}
+        for n in s.nodes:
+            if not 0 <= n.row <= 3:
+                p.append(f"node {n.id}: row must be 0-3")
+            rows[n.row] = rows.get(n.row, 0) + 1
+            if n.group and n.group not in groups:
+                p.append(f"node {n.id}: unknown group {n.group}")
+            if len(n.label) > LABEL_MAX:
+                p.append(f"node {n.id}: label too long (max 12)")
+        p += [f"row {r} has {c} nodes (max {MAX_ROW_NODES})" for r, c in rows.items() if c > MAX_ROW_NODES]
+        for g in s.groups:
+            grows = {n.row for n in s.nodes if n.group == g.id}
+            if len(grows) > 1:
+                p.append(f"group {g.id}: its nodes must share one row")
+            if not grows:
+                p.append(f"group {g.id} has no nodes")
+        for e in s.edges:
+            if e.src not in ids or e.dst not in ids:
+                p.append(f"edge {e.src}->{e.dst}: unknown node")
+            pairs.add((e.src, e.dst))
     if not 5 <= len(s.beats) <= 8:
         p.append(f"need 5-8 beats, got {len(s.beats)}")
     words = sum(len(b.narration.split()) for b in s.beats)
@@ -369,21 +376,22 @@ def validate(s: SceneSpec, language: str = "en") -> list[str]:
     for i, b in enumerate(s.beats, 1):
         if b.trigger.lower().strip(TRIGGER_STRIP) not in [w.lower().strip(TRIGGER_STRIP) for w in b.narration.split()]:
             p.append(f"beat {i}: trigger {b.trigger!r} is not a word of its narration")
-        for f in b.flows:
-            if (f.src, f.dst) not in pairs and (f.dst, f.src) not in pairs:
-                p.append(f"beat {i}: flow {f.src}->{f.dst} is not an edge")
-        p += [f"beat {i}: state for unknown node {c.node}" for c in b.states if c.node not in ids]
-        if len(b.counters) != 3:
-            p.append(f"beat {i}: needs exactly 3 counters")
-        ls = [c.label for c in b.counters]
-        labels = labels or ls
-        if ls != labels:
-            p.append(f"beat {i}: counter labels must match beat 1 {labels}")
+        if is_diagram:
+            for f in b.flows:
+                if (f.src, f.dst) not in pairs and (f.dst, f.src) not in pairs:
+                    p.append(f"beat {i}: flow {f.src}->{f.dst} is not an edge")
+            p += [f"beat {i}: state for unknown node {c.node}" for c in b.states if c.node not in ids]
+            if len(b.counters) != 3:
+                p.append(f"beat {i}: needs exactly 3 counters")
+            ls = [c.label for c in b.counters]
+            labels = labels or ls
+            if ls != labels:
+                p.append(f"beat {i}: counter labels must match beat 1 {labels}")
         if len(b.heading) > HEADING_MAX or len(b.caption.replace('*', '')) > CAPTION_MAX or len(b.term) > TERM_MAX:
             p.append(f"beat {i}: heading/caption/term too long")
         if b.on_carousel and not (b.slide_title and b.slide_text):
             p.append(f"beat {i}: carousel beats need slide_title and slide_text")
-    if s.beats and not s.beats[0].flows:
+    if is_diagram and s.beats and not s.beats[0].flows:
         p.append("beat 1 must have flows (motion from the first frame)")
     nc = sum(b.on_carousel for b in s.beats)
     if not 3 <= nc <= 5:

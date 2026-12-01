@@ -23,7 +23,7 @@ from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 from api.app.deps import protected
-from api.app.routes import admin, auth, config, dashboard, generate, integrations, logs, posts, profile, public, recovery, subscription, webhooks
+from api.app.routes import admin, auth, config, dashboard, generate, integrations, logs, posts, profile, public, recovery, subscription, video_editor, webhooks
 from api.app.security import hash_password, verify_password
 from api.app.settings import settings
 from src import db, redact
@@ -187,6 +187,7 @@ def create_app() -> FastAPI:
     api.include_router(integrations.router)
     api.include_router(subscription.router)
     api.include_router(admin.router)
+    api.include_router(video_editor.router)
     app.include_router(admin.impersonation_router, prefix="/api", dependencies=protected)
     app.include_router(api)
 

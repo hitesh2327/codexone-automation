@@ -129,13 +129,8 @@ def test_gen_content_youtube_metadata_helper(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# render_reel & rank_topics growth alignment
+# rank_topics growth alignment
 # --------------------------------------------------------------------------- #
-def test_render_reel_cta_and_loop_pacing():
-    scene = render_reel.Scene("cta", "SAVE *THIS*", [render_reel.Part("Done.")])
-    html = render_reel.scene_html(scene, "@codexonebyhitesh")
-    assert "FOLLOW FOR MORE" not in html and "SAVE &amp; SHARE" in html
-    assert render_reel.TAIL <= 0.3 and render_reel.GAP <= 0.25
 
 
 def test_rank_topics_prompt_prioritizes_curiosity_and_saves(monkeypatch, tmp_path):

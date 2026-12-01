@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { A } from "@solidjs/router";
-import { ArrowRight, ExternalLink, RefreshCw, TriangleAlert } from "lucide-solid";
+import { ArrowRight, ExternalLink, RefreshCw, Sparkles, TriangleAlert, Video } from "lucide-solid";
 
 import { AppShell } from "@/components/app-shell";
 import { GenerateForm, type Prefill } from "@/components/generate-form";
@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { JobStatusBadge } from "@/components/phase-track";
 import { RunTracker } from "@/components/run-tracker";
 import { SlotBoard } from "@/components/slot-board";
+import { VideoDropzone, type UploadedVideoPayload } from "@/components/video-editor/VideoDropzone";
+import { VideoEditorStudio } from "@/components/video-editor/VideoEditorStudio";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -106,6 +108,8 @@ export default function Generate() {
   const [now, setNow] = createSignal(Date.now());
   const [prefill, setPrefill] = createSignal<Prefill | null>(null);
   const [viewId, setViewId] = createSignal<string | null>(null);
+  const [mode, setMode] = createSignal<"ai" | "upload">("ai");
+  const [uploadedVideo, setUploadedVideo] = createSignal<UploadedVideoPayload | null>(null);
   let abortCtrl: AbortController | null = null;
 
   async function refresh() {
@@ -228,6 +232,44 @@ export default function Generate() {
           }
         />
 
+        {/* Mode Switcher: AI Topic Generator vs Upload & Edit Video */}
+        <div class="flex items-center gap-2 border-b border-border pb-4">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode() === "ai" ? "default" : "outline"}
+            onClick={() => setMode("ai")}
+            class="gap-1.5"
+          >
+            <Sparkles class="size-3.5" />
+            AI Topic Generator
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode() === "upload" ? "default" : "outline"}
+            onClick={() => setMode("upload")}
+            class="gap-1.5"
+          >
+            <Video class="size-3.5" />
+            Upload & Edit Video
+          </Button>
+        </div>
+
+        <Show when={mode() === "upload"}>
+          <div class="grid gap-6">
+            <Show
+              when={uploadedVideo()}
+              fallback={<VideoDropzone onCompleted={(data) => setUploadedVideo(data)} />}
+            >
+              {(v) => <VideoEditorStudio video={v()} onReset={() => setUploadedVideo(null)} />}
+            </Show>
+          </div>
+        </Show>
+
+        <Show when={mode() === "ai"}>
+          <div>
+
         <Show when={quotaOut()}>
           <p role="status" class="flex gap-2 border-l-[3px] border-wait bg-wait/10 py-3 pr-4 pl-4 text-sm">
             <TriangleAlert class="mt-0.5 size-4 shrink-0 text-wait" aria-hidden="true" />
@@ -312,6 +354,8 @@ export default function Generate() {
               </section>
             </div>
           </Show>
+        </Show>
+        </div>
         </Show>
       </div>
     </AppShell>

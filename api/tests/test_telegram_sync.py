@@ -154,7 +154,7 @@ def test_1click_telegram_connect_unlink_change_bot_and_isolation(client, monkeyp
     from api.app.routes import integrations as int_route
     from api.app.security import hash_password
     from src import config_store, user_config_store
-    from src.db.models import User, UserConfigValue
+    from src.db.models import ConfigKey, ConfigMeta, User, UserConfigValue
     from src.verify import telegram as tg
 
     int_route.limiter._hits.clear()
@@ -250,6 +250,8 @@ def test_1click_telegram_connect_unlink_change_bot_and_isolation(client, monkeyp
             s.execute(delete(UserConfigValue).where(UserConfigValue.user_id.in_([u1_id, u2_id])))
             s.execute(delete(Setting).where(Setting.key.in_([f"tg_link:{u1_id}", f"tg_link:{u2_id}"])))
             s.execute(delete(User).where(User.id.in_([u1_id, u2_id])))
+            s.execute(delete(ConfigKey))
+            s.execute(delete(ConfigMeta))
         user_config_store.invalidate(u1_id)
         user_config_store.invalidate(u2_id)
         config_store._dek_cache.clear()

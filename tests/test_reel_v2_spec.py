@@ -219,3 +219,32 @@ def test_a_shrink_that_still_does_not_fit_falls_back_to_a_rewrite(monkeypatch):
     calls = _fake_llm(monkeypatch, [draft, good], shrunk=[SEVEN])
     assert specmod.generate("Topological Sort", "DSA") is good
     assert calls["write"] == 2 and calls["shrink"] == 1
+
+
+@pytest.mark.parametrize("tpl", ["kinetic_story", "listicle_steps", "versus_split"])
+def test_non_diagram_templates_validate_without_nodes_or_counters(tpl):
+    s = SceneSpec.model_validate_json(EXAMPLE.read_text(encoding="utf-8"))
+    s.template_id = tpl
+    s.nodes = []
+    s.edges = []
+    s.initial = []
+    for b in s.beats:
+        b.flows = []
+        b.states = []
+        b.counters = []
+    assert validate(s) == []
+
+
+def test_all_reel_templates_exist_and_implement_thumbnail_contract():
+    from src.reel_v2 import render as rendermod
+    for tpl_id, fname in rendermod.TEMPLATE_FILES.items():
+        path = rendermod.TPL / fname
+        assert path.exists(), f"Missing template for {tpl_id}: {path}"
+        src = path.read_text(encoding="utf-8")
+        assert "function setTimeline" in src
+        assert "function renderThumbnail" in src
+        assert "function renderAt" in src
+    assert rendermod._effective_theme("Minimal Clean") == "minimal_clean"
+    assert rendermod._effective_theme("Vibrant Lifestyle") == "vibrant_lifestyle"
+    assert rendermod._effective_theme("Playful Colorful") == "playful_colorful"
+    assert rendermod._effective_theme("unknown") == "technical_dark"

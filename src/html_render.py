@@ -135,7 +135,13 @@ def code_html(code: str, language: str) -> str:
 @contextmanager
 def browser_page(width: int, height: int) -> Iterator[Page]:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        try:
+            browser = p.chromium.launch()
+        except Exception:
+            try:
+                browser = p.chromium.launch(channel="msedge")
+            except Exception:
+                browser = p.chromium.launch(channel="chrome")
         try:
             page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
             yield page

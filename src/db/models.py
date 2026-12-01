@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -511,4 +511,30 @@ class DataDeletionRequest(Base):
     details: Mapped[dict] = mapped_column(JSONType, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserVideoEdit(Base):
+    """User-uploaded video editing and AI polish job (MNT-1600)."""
+    __tablename__ = "user_video_edits"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(255), default="Untitled video")
+    status: Mapped[str] = mapped_column(String(32), default="uploading", index=True)
+    raw_filename: Mapped[str] = mapped_column(String(255), default="")
+    raw_video_path: Mapped[str] = mapped_column(Text, default="")
+    file_size_bytes: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), default=0)
+    duration_sec: Mapped[float] = mapped_column(Float, default=0.0)
+    resolution: Mapped[str] = mapped_column(String(32), default="")
+    has_audio: Mapped[bool] = mapped_column(Boolean, default=True)
+    silences: Mapped[list] = mapped_column(JSONType, default=list)
+    transcript: Mapped[list] = mapped_column(JSONType, default=list)
+    edit_spec: Mapped[dict] = mapped_column(JSONType, default=dict)
+    rendered_video_path: Mapped[str | None] = mapped_column(Text)
+    rendered_video_url: Mapped[str | None] = mapped_column(Text)
+    watermark: Mapped[bool] = mapped_column(Boolean, default=False)
+    post_id: Mapped[str | None] = mapped_column(String(40), index=True)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

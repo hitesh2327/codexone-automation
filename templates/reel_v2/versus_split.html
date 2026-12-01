@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=block" rel="stylesheet">
+<link href="common.css" rel="stylesheet">
+<style>
+  html, body { width: 1080px; height: 1920px; }
+  #progress { position: absolute; left: 0; top: 0; height: 8px; background: linear-gradient(90deg, var(--amber), var(--cyan)); }
+  #top { position: absolute; left: 70px; right: 70px; top: 92px; }
+  #timer { font: 700 36px 'JetBrains Mono'; padding: 6px 22px; border-radius: 40px; border: 2px solid var(--line); background: var(--panel); }
+  #title { position: absolute; left: 70px; right: 70px; top: 195px; text-align: center; }
+  #title .l1 { font: 800 84px/1.05 Poppins; letter-spacing: -2px; white-space: nowrap; }
+  #title .l2 { font: 600 38px Poppins; color: var(--muted); margin-top: 8px; }
+  #vs-wrap {
+    position: absolute; left: 70px; right: 70px; top: 420px; height: 960px;
+    border-radius: 32px; border: 2px solid var(--line); background: var(--panel);
+    padding: 44px 40px; display: flex; flex-direction: column; gap: 26px; justify-content: center;
+  }
+  #vs-chip { align-self: center; font-size: 30px; letter-spacing: 5px; }
+  .vs-table { width: 100%; border-collapse: collapse; font: 600 28px Inter; }
+  .vs-table th {
+    text-align: left; padding: 14px 18px;
+    font: 700 22px 'JetBrains Mono'; letter-spacing: 2px; color: var(--muted);
+    border-bottom: 2px solid var(--line);
+  }
+  .vs-table td { padding: 24px 18px; border-bottom: 2px solid var(--line); color: #D0D7DE; }
+  .vs-table tr.active td { background: color-mix(in srgb, var(--cyan) 12%, transparent); color: var(--text); font-weight: 700; }
+  .vs-table tr:last-child td { color: var(--cyan); }
+  #caption { position: absolute; left: 90px; width: 900px; top: 1480px; text-align: center; }
+  #caption .cap { display: inline-block; font: 800 52px/1.15 Poppins; text-transform: uppercase; letter-spacing: -0.5px; padding: 14px 28px; border-radius: 18px; background: rgba(13,17,23,0.82); }
+  #caption .cap span { color: #C9D1D9; }
+  #caption .cap span.on { color: var(--amber); }
+  #payoff { position: absolute; left: 70px; right: 70px; top: 420px; height: 960px; border-radius: 36px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; gap: 16px;
+    background: rgba(13,17,23,.92); border: 2px solid rgba(124,240,166,.35); }
+  #payoff .big { font: 800 88px/1.05 Poppins; letter-spacing: -1px; }
+  #payoff .sub { font: 600 30px 'JetBrains Mono'; color: #C9D1D9; margin-top: 18px; }
+  #payoff .follow { margin-top: 28px; font: 700 30px 'JetBrains Mono'; color: var(--bg); background: var(--cyan); padding: 14px 30px; border-radius: 16px; }
+</style>
+</head>
+<body class="bg">
+<div id="progress"></div>
+<div id="top" class="topbar"><div class="brand"><div class="logo">&lt;/&gt;</div><span class="handle"></span></div><div id="timer"></div></div>
+<div id="title"><div class="l1 fit"></div><div class="l2"></div></div>
+<div id="vs-wrap">
+  <span class="chip" id="vs-chip"></span>
+  <table class="vs-table" id="vs-table"></table>
+</div>
+<div id="caption"></div>
+<div id="payoff"></div>
+<div id="thumbnail"></div>
+<script src="diagram.js"></script>
+<script src="common.js"></script>
+<script>
+let TL;
+const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+
+function setTimeline(tl) {
+  TL = tl;
+  document.body.dataset.theme = tl.theme || 'technical_dark';
+  document.querySelector('.handle').textContent = tl.handle;
+  document.querySelector('#title .l1').innerHTML = titleHtml(tl.spec.title);
+  document.querySelector('#title .l2').textContent = tl.spec.subtitle;
+  fitAll();
+  const [a, b] = tl.spec.payoff;
+  document.querySelector('#payoff').innerHTML =
+    `<div class="big" style="color:${ReelDiagram.HI[a.tone]}">${esc(a.text)}</div>
+     <div class="big" style="color:${ReelDiagram.HI[b.tone]}">${esc(b.text)}</div>
+     <div class="sub">${esc(tl.spec.payoff_sub)}</div><div class="follow">Follow ${esc(tl.handle)}</div>`;
+}
+
+function renderThumbnail(tl) {
+  const th = document.querySelector('#thumbnail');
+  const s = tl.spec;
+  th.innerHTML = `
+    <div class="th-top">
+      <div class="brand"><div class="logo">&lt;/&gt;</div><span>${esc(tl.handle)}</span></div>
+      <div class="th-pill">COMPARISON</div>
+    </div>
+    <div class="th-center">
+      <div class="th-kicker">${esc(s.beats[0] ? s.beats[0].heading : s.subtitle)}</div>
+      <div class="th-title">${titleHtml(s.title)}</div>
+      <div class="th-sub">${emph(s.cover_lead || (s.beats[0] ? s.beats[0].caption : ''))}</div>
+    </div>
+    <div class="th-foot">
+      <div class="th-kicker" style="font-size:24px;color:var(--muted)">${esc(s.payoff_sub || '')}</div>
+      <div class="th-cta">SEE WINNER ›</div>
+    </div>`;
+  th.classList.add('on');
+}
+
+function renderAt(t) {
+  document.querySelector('#thumbnail').classList.remove('on');
+  const spec = TL.spec, total = TL.total;
+  let bi = 0; TL.starts.forEach((s, i) => { if (t >= s) bi = i; });
+  const b = spec.beats[bi];
+
+  document.querySelector('#progress').style.width = (1080 * Math.min(1, t / total)) + 'px';
+  document.querySelector('#timer').textContent = '0:' + String(Math.max(0, Math.ceil(total - t))).padStart(2, '0');
+
+  const chip = document.querySelector('#vs-chip');
+  chip.textContent = b.heading;
+  chip.style.color = ReelDiagram.HI[b.tone] || 'var(--cyan)';
+
+  const cmp = spec.cheat && spec.cheat.compare;
+  const tbl = document.querySelector('#vs-table');
+  if (cmp && cmp.rows && cmp.rows.length) {
+    const activeRow = Math.min(cmp.rows.length - 1, Math.max(0, bi - 1));
+    tbl.innerHTML =
+      `<thead><tr>${cmp.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>` +
+      `<tbody>${cmp.rows.map((r, ri) => `<tr class="${ri === activeRow ? 'active' : ''}">${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  }
+
+  const cap = document.querySelector('#caption');
+  const beatSubs = (TL.subs && TL.subs[bi]) ? TL.subs[bi] : [];
+  const activeSub = beatSubs.find(s => t >= s.start && t < s.end) || null;
+  cap.innerHTML = activeSub
+    ? `<div class="cap">${activeSub.words.map(w => `<span${t >= w.start ? ' class="on"' : ''}>${esc(w.text)}</span>`).join(' ')}</div>`
+    : '';
+
+  const last = spec.beats.length - 1, pp = ease((t - TL.starts[last]) / .45), po = document.querySelector('#payoff');
+  po.style.opacity = pp; po.style.transform = `scale(${.9 + .1 * pp})`;
+}
+</script>
+</body>
+</html>

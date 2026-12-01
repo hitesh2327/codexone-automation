@@ -33,6 +33,12 @@ from src.reel_v2.spec import TRIGGER_STRIP, SceneSpec
 log = get_logger("reel_v2.render")
 
 TPL = TEMPLATES_DIR / "reel_v2"
+TEMPLATE_FILES: dict[str, str] = {
+    "arch_diagram": "reel.html",
+    "kinetic_story": "kinetic_story.html",
+    "listicle_steps": "listicle_steps.html",
+    "versus_split": "versus_split.html",
+}
 W, H, FPS = 1080, 1920, 30
 GAP, TAIL = 0.3, 1.4
 MAX_SECONDS = 30.0
@@ -117,7 +123,7 @@ def _spoken_at(narration: str, trigger: str, duration: float) -> float:
     return duration * idx / max(1, len(ws))
 
 
-def timeline(spec: SceneSpec, voice: str, work: Path, language: str = "en") -> tuple[dict, Path]:
+def timeline(spec: SceneSpec, voice: str, work: Path, language: str = "en", theme: str = "") -> tuple[dict, Path]:
     """Voice every beat, fit the reel under MAX_SECONDS, and pin triggers to spoken words.
     Hinglish reels get no subtitles, so a voice without word boundaries is accepted there."""
     subtitles = language == "en"
@@ -157,8 +163,20 @@ def timeline(spec: SceneSpec, voice: str, work: Path, language: str = "en") -> t
     for c in clips:
         c.close()
     log.info("voice %s at +%d%%: %.1fs over %d beats", voice, rate, total, len(spec.beats))
-    return {"spec": spec.model_dump(), "handle": _effective_handle(), "starts": starts,
-            "triggers": triggers, "total": round(total, 3), "subs": subs}, audio
+    return {"spec": spec.model_dump(), "handle": _effective_handle(), "theme": _effective_theme(theme),
+            "starts": starts, "triggers": triggers, "total": round(total, 3), "subs": subs}, audio
+
+
+def _effective_theme(theme: str = "") -> str:
+    raw = (theme or "").strip()
+    if not raw:
+        try:
+            from src.user_taste import get_user_taste
+            raw = get_user_taste().template_style or ""
+        except Exception:  # noqa: BLE001
+            raw = ""
+    slug = raw.strip().lower().replace(" ", "_").replace("-", "_")
+    return slug if slug in ("technical_dark", "minimal_clean", "vibrant_lifestyle", "playful_colorful") else "technical_dark"
 
 
 def _effective_handle() -> str:
@@ -173,23 +191,28 @@ def _effective_handle() -> str:
 
 
 def render_reel(spec: SceneSpec, out_dir: Path, voice: str | None = None, preview: float | None = None,
-                language: str = "en") -> Path:
+                language: str = "en", theme: str = "") -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     work = out_dir / "reel_work"
     work.mkdir(exist_ok=True)
     tl_file = work / "timeline.json"
     if preview is not None and tl_file.exists():
         tl, audio = json.loads(tl_file.read_text(encoding="utf-8")), work / "voice.m4a"
+        if theme:
+            tl["theme"] = _effective_theme(theme)
     else:
-        tl, audio = timeline(spec, voice or pick_voice(language), work, language)
+        tl, audio = timeline(spec, voice or pick_voice(language), work, language, theme=theme)
         tl_file.write_text(json.dumps(tl, ensure_ascii=False), encoding="utf-8")
     out = out_dir / "reel.mp4"
     ff = imageio_ffmpeg.get_ffmpeg_exe()
+    tpl_file = TPL / TEMPLATE_FILES.get(getattr(spec, "template_id", "arch_diagram"), "reel.html")
+    if not tpl_file.exists():
+        tpl_file = TPL / "reel.html"
     with sync_playwright() as p:
         browser = launch(p)
         try:
             page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
-            page.goto((TPL / "reel.html").as_uri())
+            page.goto(tpl_file.as_uri())
             page.evaluate("document.fonts.ready")
             page.evaluate("tl => setTimeline(tl)", tl)
             page.evaluate("async () => { await document.fonts.ready; fitAll(); }")  # fonts load on first use
@@ -198,8 +221,12 @@ def render_reel(spec: SceneSpec, out_dir: Path, voice: str | None = None, previe
                 shot = out_dir / f"preview_{preview:.1f}.png"
                 page.screenshot(path=str(shot))
                 return shot
-            # cover: the moment the story is solved (start of the payoff beat)
-            page.evaluate("t => renderAt(t)", max(0.0, tl["starts"][-1] - 0.05))
+            # Dedicated high-CTR thumbnail for every post (falls back to payoff frame if template lacks renderThumbnail)
+            has_thumb = page.evaluate("() => typeof renderThumbnail === 'function'")
+            if has_thumb:
+                page.evaluate("tl => renderThumbnail(tl)", tl)
+            else:
+                page.evaluate("t => renderAt(t)", max(0.0, tl["starts"][-1] - 0.05))
             page.screenshot(path=str(out_dir / "reel_cover.jpg"), type="jpeg", quality=90)
             n = int(tl["total"] * FPS)
             proc = subprocess.Popen(

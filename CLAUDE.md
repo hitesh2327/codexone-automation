@@ -43,7 +43,8 @@ output/, logs/, data/
 - Log every run; handle API errors with retries + clear messages.
 - Build and test one module at a time; add a --dry-run flag everywhere.
 - Keep a README with setup + run steps.
-- **PR-First Workflow & Change Logging**: From now onwards, all development must be done via Pull Requests (PRs). Every PR must be thoroughly reviewed using skills (security, QA, ponytail) before merging into `main`. Every relevant task and commit/PR must be logged in the project JIRA spreadsheet (`Mintly JIRA Issue & Backlog Tracker`) to keep track of every change.
+- **PR-First Workflow & Change Logging**: From now onwards, all development must be done via Pull Requests (PRs). Every PR must be thoroughly reviewed using skills (security, QA, ponytail) before merging into `main`. Every relevant task and commit/PR must be logged in Taskora (and the project tracker) to keep track of every change.
+- **Taskora Ticket Hygiene, Status & Agent Attribution**: Maintain all tickets in Taskora properly at all times—keep every ticket's workflow status (`To Do`, `In Progress`, `Code Review`, `QA / Testing`, `Done`) accurate and up to date, and explicitly assign/attribute each ticket to the proper roster agent(s) (tracking both who completed each part and who has not yet completed or is assigned the remaining work).
 
 ## Dashboard UI (web/)
 

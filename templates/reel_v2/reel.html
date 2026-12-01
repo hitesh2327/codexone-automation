@@ -39,15 +39,17 @@
 <div id="term" class="term"></div>
 <div id="caption"></div>
 <div id="payoff"></div>
+<div id="thumbnail"></div>
 <script src="diagram.js"></script>
 <script src="common.js"></script>
 <script>
 let TL, D;
 const ease = x => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
 
-// tl = {spec, handle, starts:[beat voice start], triggers:[...], total}
+// tl = {spec, handle, theme, starts:[beat voice start], triggers:[...], total}
 function setTimeline(tl) {
   TL = tl;
+  document.body.dataset.theme = tl.theme || 'technical_dark';
   D = ReelDiagram.makeDiagram(tl.spec, 940, 760);
   document.querySelector('.handle').textContent = tl.handle;
   document.querySelector('#title .l1').innerHTML = titleHtml(tl.spec.title);
@@ -60,7 +62,30 @@ function setTimeline(tl) {
      <div class="sub">${esc(tl.spec.payoff_sub)}</div><div class="follow">Follow ${esc(tl.handle)}</div>`;
 }
 
+function renderThumbnail(tl) {
+  const th = document.querySelector('#thumbnail');
+  const s = tl.spec;
+  const hook = s.beats[0] ? s.beats[0].heading : s.subtitle;
+  const lead = s.cover_lead || (s.beats[0] ? s.beats[0].caption : '');
+  th.innerHTML = `
+    <div class="th-top">
+      <div class="brand"><div class="logo">&lt;/&gt;</div><span>${esc(tl.handle)}</span></div>
+      <div class="th-pill">${esc(s.subtitle || 'EXPLAINER')}</div>
+    </div>
+    <div class="th-center">
+      <div class="th-kicker">${esc(hook)}</div>
+      <div class="th-title">${titleHtml(s.title)}</div>
+      <div class="th-sub">${emph(lead)}</div>
+    </div>
+    <div class="th-foot">
+      <div class="th-kicker" style="font-size:24px;color:var(--muted)">${esc(s.payoff_sub || '')}</div>
+      <div class="th-cta">WATCH REEL ›</div>
+    </div>`;
+  th.classList.add('on');
+}
+
 function renderAt(t) {
+  document.querySelector('#thumbnail').classList.remove('on');
   const spec = TL.spec, total = TL.total;
   let bi = 0; TL.starts.forEach((s, i) => { if (t >= s) bi = i; });
   const b = spec.beats[bi], bStart = TL.starts[bi];

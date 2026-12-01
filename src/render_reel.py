@@ -86,9 +86,12 @@ def pick_voice(language: str = "en") -> str:
     Counts queued reels of that language that recorded a voice, so the rotation survives CI runs
     (data/queue.json is committed) and started at voices[0]. Each language rotates on its own.
     """
-    from src import queue_store as q
     voices = voices_for(language)
-    n = sum(1 for i in q.load() if i.kind == "reel" and i.voice and i.language == language)
+    try:
+        from src import queue_store as q
+        n = sum(1 for i in q.load() if i.kind == "reel" and i.voice and i.language == language)
+    except Exception:
+        n = 0
     return voices[n % len(voices)]
 
 
@@ -414,125 +417,9 @@ def render_reel(content: Content, out_dir: Path, music: Path | None = None,
         except Exception as e:
             v2.notify_failure("Reel", content.topic, e)
             raise
-    # Classic text reel: only for old posts saved before the scene engine (no scene.json next to them).
-    brand = load_brand()
-    voice = voice or pick_voice(content.language)
-    subtitles = content.language == "en"   # Hinglish reels have no subtitles
-    log.info("voice: %s%s", voice, "" if subtitles else " (Hinglish, no subtitles)")
-    scenes = build_scenes(content)
-    if dry_run:
-        for s in scenes:
-            for p in s.parts:
-                log.info("[dry-run] %-5s %-36s | %s", s.kind, s.on_screen[:36], p.narration)
-        log.info("[dry-run] ~%d narration words",
-                 sum(len(p.narration.split()) for s in scenes for p in s.parts))
-        return None
-
-    work = out_dir / "reel_parts"
-    work.mkdir(parents=True, exist_ok=True)
-
-    # 1) voiceover per part → exact timeline.
-    # edge-tts is blocked on cloud IPs (GitHub Actions) since late 2025; return None so the
-    # carousel still publishes rather than failing the whole job.
-    try:
-        t = 0.0
-        for i, s in enumerate(scenes):
-            off = 0.0
-            for j, p in enumerate(s.parts):
-                synthesize(p, voice, work / f"voice_{i}_{j}.mp3", f"{s.kind} part {j}", need_words=subtitles)
-                p.offset = off
-                off += p.duration + PART_GAP
-            s.start = t
-            t += s.duration + GAP
-    except RuntimeError as e:
-        log.error("TTS unavailable (%s); skipping reel — carousel will still publish. "
-                  "Fix: replace edge-tts with a cloud-friendly TTS service.", e)
-        return None
-    total = scenes[-1].start + scenes[-1].duration + TAIL
-    log.info("voiceover %.1fs across %d scenes", total, len(scenes))
-    lo, hi = (int(x) for x in str(brand["reel"]["duration_sec"]).split("-"))
-    if not lo <= total <= hi + 10:
-        log.warning("reel is %.1fs, outside target %s s", total, brand["reel"]["duration_sec"])
-
-    # 2) render visual layers
-    ctx = {**brand_context(), "category": content.category}
-    scene_layers: list[_Layer] = []
-    sub_layers: list[_Layer] = []
-    with browser_page(W, H) as page:
-        page.set_content(env.get_template("reel.html").render(**ctx), wait_until="networkidle")
-        _show(page, "bg", "")
-        bg_path = work / "bg.png"
-        page.screenshot(path=str(bg_path))
-
-        for i, s in enumerate(scenes):
-            last = s is scenes[-1]
-            if s.kind == "demo":
-                scene_layers += _demo_layers(page, content, s, work, last)
-            else:
-                _show(page, "text", scene_html(s, brand["handle"]))
-                path, pos, _ = _snap(page, "#text .scene", work / f"scene_{i}.png")
-                scene_layers.append(_Layer.load(
-                    path, *pos, s.start, s.start + s.duration + (TAIL if last else GAP),
-                    animate=s is not scenes[0],   # hook shows instantly → good thumbnail frame
-                    fade_out=0.0 if last else 0.2))
-                if s is scenes[0]:
-                    cover = Image.open(bg_path).convert("RGBA")
-                    cover.alpha_composite(Image.open(path).convert("RGBA"), pos)
-                    cover.convert("RGB").save(out_dir / "reel_cover.jpg", quality=92)
-
-            for j, p in enumerate(s.parts):
-                chunks = chunk_words(p.words) if subtitles else []
-                base = s.start + p.offset
-                for ci, chunk in enumerate(chunks):
-                    next_start = chunks[ci + 1][0].start if ci + 1 < len(chunks) else p.duration
-                    for wi, w in enumerate(chunk):
-                        w_end = chunk[wi + 1].start if wi + 1 < len(chunk) else next_start
-                        _show(page, "sub", caption_html(chunk, wi))
-                        path, pos, _ = _snap(page, "#sub .cap", work / f"sub_{i}_{j}_{ci}_{wi}.png")
-                        sub_layers.append(_Layer.load(path, *pos, base + w.start,
-                                                      base + w.start + max(0.05, w_end - w.start)))
-
-    # 3) compose: numpy frame function that blends only the small active regions
-    bg = np.asarray(Image.open(bg_path).convert("RGB"), dtype=np.float32)
-    bar_rgb = np.array([int(brand["colors"]["primary"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)],
-                       dtype=np.float32)
-    timeline = scene_layers + sub_layers   # later = on top
-
-    def frame(tt: float) -> np.ndarray:
-        f = bg.copy()
-        for layer in timeline:
-            if layer.start <= tt < layer.end:
-                layer.blend(f, tt)
-        f[0:10, : int(W * min(tt / total, 1.0))] = bar_rgb  # progress bar
-        return f.astype(np.uint8)
-
-    video = VideoClip(frame, duration=total)
-    audio_clips = [AudioFileClip(str(p.audio)).with_start(s.start + p.offset)
-                   for s in scenes for p in s.parts]
-    if music:
-        bgm = (AudioFileClip(str(music))
-               .with_effects([afx.AudioLoop(duration=total), afx.MultiplyVolume(MUSIC_VOLUME),
-                              afx.AudioFadeIn(0.5), afx.AudioFadeOut(1.5)]))
-        audio_clips.insert(0, bgm)
-    video = video.with_audio(CompositeAudioClip(audio_clips).with_duration(total))
-
-    out = out_dir / "reel.mp4"
-    try:
-        video.write_videofile(
-            str(out), fps=FPS, codec="libx264", audio_codec="aac", audio_fps=44100,
-            audio_bitrate="128k", preset="medium", threads=4, logger=None,
-            ffmpeg_params=["-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart",
-                           "-profile:v", "high", "-level", "4.1"],
-        )
-    finally:
-        video.close()
-        for clip in audio_clips:
-            try:
-                clip.close()
-            except Exception:
-                pass
-    log.info("reel %.1fs → %s (%.1f MB)", total, out, out.stat().st_size / 1e6)
-    return out
+    raise RuntimeError(
+        "Legacy reel.html template has been removed; a v2 SceneSpec (scene.json) is required."
+    )
 
 
 def _default_music() -> Path | None:

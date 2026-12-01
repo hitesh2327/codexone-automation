@@ -64,3 +64,62 @@ body[data-theme="playful_colorful"], .theme-playful-colorful {
   --panel: rgba(79, 70, 229, 0.18);
 }
 
+/* Dedicated high-CTR thumbnail overlay (shared across all reel templates) */
+#thumbnail {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 110px 76px 130px;
+  background:
+    radial-gradient(960px 800px at 50% 18%, color-mix(in srgb, var(--cyan) 20%, transparent), transparent 65%),
+    radial-gradient(800px 650px at 90% 85%, color-mix(in srgb, var(--blue) 16%, transparent), transparent 60%),
+    var(--bg);
+  z-index: 50;
+}
+#thumbnail.on { display: flex; }
+#thumbnail .th-top { display: flex; justify-content: space-between; align-items: center; }
+#thumbnail .th-pill {
+  font: 700 24px 'JetBrains Mono';
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  border: 2px solid color-mix(in srgb, var(--cyan) 45%, transparent);
+  background: color-mix(in srgb, var(--cyan) 12%, transparent);
+  padding: 10px 24px;
+  border-radius: 999px;
+}
+#thumbnail .th-center { display: flex; flex-direction: column; gap: 28px; }
+#thumbnail .th-kicker {
+  font: 700 32px 'JetBrains Mono';
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+#thumbnail .th-title {
+  font: 800 104px/1.04 Poppins;
+  letter-spacing: -2.5px;
+}
+#thumbnail .th-sub {
+  font: 500 40px/1.35 Inter;
+  color: #D0D7DE;
+  max-width: 900px;
+}
+#thumbnail .th-sub em { font-style: normal; color: var(--amber); font-weight: 700; }
+#thumbnail .th-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 2px solid var(--line);
+  padding-top: 34px;
+}
+#thumbnail .th-cta {
+  font: 700 28px 'JetBrains Mono';
+  color: var(--bg);
+  background: var(--cyan);
+  padding: 16px 32px;
+  border-radius: 16px;
+  letter-spacing: 1px;
+}
+
