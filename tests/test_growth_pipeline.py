@@ -161,3 +161,21 @@ def test_rank_topics_prompt_prioritizes_curiosity_and_saves(monkeypatch, tmp_pat
     res = rank_topics.rank("2026-11-11", category="SystemDesign")
     assert res.title == "Why Redis Eviction Breaks"
     assert "curiosity gap" in seen["prompt"] and "saves" in seen["prompt"]
+
+
+def test_v2_to_content_preserves_hook_alternatives_and_promotes_stronger_hook(monkeypatch, tmp_path):
+    from src import post_log
+    from src.reel_v2 import pipeline as v2
+    monkeypatch.setattr(post_log, "LOG_FILE", tmp_path / "post_log.jsonl")
+    spec = SceneSpec.model_validate_json(EXAMPLE.read_text(encoding="utf-8"))
+    spec.beats[0].narration = "In this short let's look at Blue-Green deploys today."
+    spec.hook_alternatives = [
+        "Stop taking production down on deploys. Do this 1-switch swap.",
+        "Blue-green deployment explained.",
+    ]
+    c = v2.to_content(spec, "Blue-Green Deployment", "SystemDesign")
+    assert len(c.reel.hook_alternatives) == 2
+    out = gen_content._post_process(c)
+    assert out.reel.hook_narration.startswith("Stop taking production down")
+    assert out._scene.beats[0].narration == out.reel.hook_narration
+    assert validate(out._scene) == []

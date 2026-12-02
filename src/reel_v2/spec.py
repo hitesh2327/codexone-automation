@@ -33,7 +33,7 @@ NodeState = Literal["idle", "live", "ok", "busy", "boot", "error", "testing", "e
 # live = actively serving traffic (glows), busy = overloaded (amber), ok = healthy but not serving,
 # idle = standby, boot = starting, testing = being checked, error = failing, empty = not deployed, off = stopped
 
-MAX_WORDS = 75          # Hard ceiling (~30s with brand voices at +6%; prompt instructs 18-24s)
+MAX_WORDS = 62          # Hard ceiling (~20-24s with brand voices at +6%; prompt targets 15-23s)
 # On-screen limits validate() enforces and repair() cuts to (the schema asks for 20/40/32/12; a little slack
 # above that still fits the layout).
 HEADING_MAX, CAPTION_MAX, TERM_MAX, LABEL_MAX = 22, 44, 34, 14
@@ -41,7 +41,7 @@ HEADING_MAX, CAPTION_MAX, TERM_MAX, LABEL_MAX = 22, 44, 34, 14
 # 8 x 64 still renders at the full 22px with the longest bullets and a 4-row table (measured 3 Nov);
 # 10 lines fit only at 18px.
 CODE_LINES, CODE_WIDTH = 8, 64
-MAX_WORDS_HI = 60       # Hinglish: the Hindi voices speak ~2.3 words/s vs ~2.8 (docs/specs/hinglish-narration-plan.md §7)
+MAX_WORDS_HI = 50       # Hinglish: the Hindi voices speak ~2.3 words/s vs ~2.8 (docs/specs/hinglish-narration-plan.md §7)
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 TRIGGER_STRIP = ".,?!'\"।"   # Hindi sentences end in । (danda)
 
@@ -138,7 +138,11 @@ class SceneSpec(BaseModel):
     nodes: list[Node] = Field(default_factory=list, description="4-12 nodes (required for arch_diagram; empty for other templates)")
     edges: list[Edge] = Field(default_factory=list)
     initial: list[StateChange] = Field(default_factory=list, description="State of EVERY node at the start (for arch_diagram)")
-    beats: list[Beat] = Field(description="5-8 beats: hook, the story (one change per beat), last beat = payoff + follow CTA")
+    beats: list[Beat] = Field(description="5-8 beats: beat 1 = 5-11 word zero-setup hook, middle beats = visual cause/effect, last beat = payoff + loop")
+    hook_alternatives: list[str] = Field(
+        default_factory=list,
+        description="3 stronger 5-11 word beat-1 hook alternatives (number/result, production mistake, direct 'you' stakes) without greetings or setup",
+    )
     payoff: list[TitlePart] = Field(description="Exactly 2 short payoff lines (max 16 chars each), e.g. 'Zero downtime.'/green, 'Instant rollback.'/blue")
     payoff_sub: str = Field(description="Mono summary under the payoff, max 40 chars, e.g. '1 switch · 0s down · rollback in 1s'")
     cheat: Cheat
@@ -290,10 +294,9 @@ DIAGRAM
 - Show the problem AND the fix on the same diagram (e.g. a node goes error, then traffic is
   rerouted, a cache starts answering, a queue absorbs a spike...).
 
-BEATS (5-7) — total narration MAX {max_words(language)} words, target duration 20–25s (high-retention sweet spot)
-- Beat 1 is the scroll-stopping hook: must deliver curiosity + payload in under 2.5 seconds using one of the proven hook formulas. It must already have flows (motion from the first frame).
-- Middle beats: ONE change each (short beats are fine), the trigger word is the verb that causes
-  it (flip, crash, cache...). Two changes in a row = two beats (e.g. 'Found a bug?' then 'Flip back.').
+BEATS (5-7) — total narration MAX {max_words(language)} words, target duration 15–23s (high-retention visual sweet spot)
+- Beat 1 is the scroll-stopping 1–2s hook: STRICTLY 5–11 words, zero setup or greeting ("Today we...", "Here is how...", "Have you ever...", "In this video..."). Lead immediately with the payoff, costly mistake, number, or visual warning (e.g. "This one SQL query slows down 90% of apps."). Also provide 3 crisp `hook_alternatives` using different hook formulas. It must already have flows (motion from the first frame).
+- Keep pacing tight and visual-first (animated diagram states, flows, short terminal trace) rather than dense text explanations. Middle beats: ONE change each (short beats are fine), the trigger word is the verb that causes it (flip, crash, cache...). Two changes in a row = two beats (e.g. 'Found a bug?' then 'Flip back.').
 - Last beat: payoff + SEAMLESS INFINITY LOOP. NEVER say "Follow for more" or "Thanks for watching" (this kills retention).
   Instead, the final spoken sentence must end on a setup that grammatically and logically connects directly back into Beat 1's opening hook line, so when the video replays, it loops seamlessly like one continuous thought.
 - On-screen Payoff & CTA: Display a 1-word keyword lead magnet (e.g., 'Comment "SCALE" for the full architecture cheat sheet').
@@ -371,7 +374,9 @@ def validate(s: SceneSpec, language: str = "en") -> list[str]:
         p.append(f"need 5-8 beats, got {len(s.beats)}")
     words = sum(len(b.narration.split()) for b in s.beats)
     if words > (cap := max_words(language)):
-        p.append(f"narration is {words} words; max {cap} so the reel stays under 30 seconds")
+        p.append(f"narration is {words} words; max {cap} so the reel stays crisp under 30 seconds")
+    if language == "en" and s.beats and len(s.beats[0].narration.split()) > 13:
+        p.append(f"beat 1 hook is {len(s.beats[0].narration.split())} words; max 13 so it lands in under 2.5 seconds")
     labels = None
     for i, b in enumerate(s.beats, 1):
         if b.trigger.lower().strip(TRIGGER_STRIP) not in [w.lower().strip(TRIGGER_STRIP) for w in b.narration.split()]:

@@ -56,6 +56,7 @@ def to_content(spec: SceneSpec, title: str, category: str) -> Content:
     content = Content(
         topic=title, category=category, demo=None, carousel=slides,
         reel=Reel(hook_on_screen=b[0].heading, hook_narration=b[0].narration,
+                  hook_alternatives=list(getattr(spec, "hook_alternatives", []) or []),
                   points=[ReelPoint(on_screen=x.heading, narration=x.narration) for x in b[1:-1]],
                   cta_on_screen=b[-1].heading, cta_narration=b[-1].narration),
         caption=spec.caption,

@@ -29,6 +29,12 @@ def test_narration_over_budget_is_rejected(spec):
     assert any("words" in p and "30 seconds" in p for p in validate(spec))
 
 
+def test_beat1_hook_over_13_words_is_rejected(spec):
+    spec.beats[0].narration = " ".join(["word"] * 14)
+    spec.beats[0].trigger = "word"
+    assert any("beat 1 hook" in p for p in validate(spec))
+
+
 def test_trigger_must_be_spoken(spec):
     spec.beats[4].trigger = "teleport"
     assert any("trigger" in p for p in validate(spec))

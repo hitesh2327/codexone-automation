@@ -28,9 +28,9 @@ body { color: var(--text); font-family: Inter, sans-serif; -webkit-font-smoothin
 .stat { border: 2px solid var(--line); background: var(--panel); border-radius: 18px; padding: 16px 22px; height: 118px; }
 .stat .k { font: 600 19px 'JetBrains Mono'; letter-spacing: 2px; color: var(--muted); }
 .stat .v { font: 700 40px 'JetBrains Mono'; margin-top: 8px; white-space: nowrap; }
-.term { border-radius: 16px; background: #0A0D12; border: 2px solid var(--line); padding: 0 26px;
-  font: 500 30px 'JetBrains Mono'; white-space: pre; overflow: hidden; }
-.term .p { color: var(--green); } .term .c { color: var(--muted); }
+.term { border-radius: 16px; background: #0A0D12; border: 2px solid rgba(0,229,255,.28); padding: 0 26px;
+  font: 600 34px 'JetBrains Mono'; color: #E6EDF3; white-space: pre; overflow: hidden; }
+.term .p { color: var(--green); } .term .c { color: #B6C2CF; }
 .term .cur { display: inline-block; width: 15px; height: 32px; background: #E6EDF3; margin-left: 2px; vertical-align: -5px; }
 
 /* Non-Tech Visual Template Themes (MNT-404) */

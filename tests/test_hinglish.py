@@ -51,10 +51,10 @@ def test_hinglish_spec_is_valid():
 
 def test_hinglish_word_cap_is_lower():
     s = hinglish()
-    s.beats[1].narration = "अब live " + "और " * 42      # 44 + 7 other beats x 3 = 65 words: over 60, under 75
-    assert sum(len(b.narration.split()) for b in s.beats) == 65 > MAX_WORDS_HI
+    s.beats[1].narration = "अब live " + "और " * 32      # 34 + 7 other beats x 3 = 55 words: over MAX_WORDS_HI (50), under MAX_WORDS (62)
+    assert sum(len(b.narration.split()) for b in s.beats) == 55 > MAX_WORDS_HI
     assert any("30 seconds" in p for p in validate(s, "hi"))
-    assert not any("30 seconds" in p for p in validate(s, "en"))      # under the English cap of 75
+    assert not any("30 seconds" in p for p in validate(s, "en"))      # under the English cap of 62
 
 
 def test_trigger_with_danda_matches():

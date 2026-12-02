@@ -173,8 +173,8 @@ Category: {category} -- {cat_descs.get(category, category)}{style_line}
 {lines}
 
 Pick ONE topic that:
-- exposes a real curiosity gap, costly mistake, or counter-intuitive trade-off for {taste.target_audience} (triggers saves/shares, not dry textbook definitions),
-- can be explained visually in an 18-24s reel and a 5-7 slide carousel,
+- exposes an everyday developer pain point, costly production bug, curiosity gap, or counter-intuitive trade-off for {taste.target_audience} (stops fast Shorts feed scrollers in 1-2s and triggers saves/shares, not dry textbook theory),
+- can be explained visually with motion, a diagram, or a live trace in a 15-23s reel and a 5-7 slide carousel,
 - is factually accurate and not hype or clickbait,
 - is relevant to the {taste.niche} niche and specifically the "{category}" content pillar.
 

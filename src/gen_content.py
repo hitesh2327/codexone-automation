@@ -30,7 +30,8 @@ _PREAMBLE_RE = re.compile(
     r"^\s*(?:(?:hey|hi|hello)\s+(?:guys|everyone|devs|friends)[,!.\s]+|"
     r"(?:stop\s+scrolling|don'?t\s+scroll)[,!.\s]+|"
     r"in\s+(?:this|today'?s)\s+(?:video|reel|short)[,:\s]+|"
-    r"today\s+we(?:'re|\s+are)\s+(?:going\s+to|gonna)\s+(?:learn|talk\s+about|look\s+at)\s+)",
+    r"(?:here\s+is\s+how|let'?s\s+(?:look\s+at|understand|explore)|have\s+you\s+ever\s+wondered)\s+|"
+    r"today\s+we(?:'re|\s+are)\s+(?:going\s+to|gonna)\s+(?:learn|talk\s+about|look\s+at|explore)\s+)",
     re.I,
 )
 _WEAK_IG_QUESTION_RE = re.compile(
