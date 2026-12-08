@@ -261,16 +261,16 @@ async def google_callback(request: Request, background_tasks: BackgroundTasks):
         token = await _google().authorize_access_token(request)
     except OAuthError as e:
         log.warning("google oauth error: %s", e.error)
-        return _login_redirect("Google sign-in was cancelled or failed. Please try again.")
+        return _login_redirect("google_cancelled")
     info = token.get("userinfo") or {}
     email = (info.get("email") or "").lower()
     if not email or not info.get("email_verified"):
-        return _login_redirect("Your Google account has no verified email.")
+        return _login_redirect("no_verified_email")
     if settings().allowed_google_emails and "*" not in settings().allowed_google_emails and email not in settings().allowed_google_emails:
         log.warning("google login refused for %s (not in ALLOWED_GOOGLE_EMAILS)", email)
         background_tasks.add_task(activity.record, "login.failed", "Google sign-in refused: email is not on the allowlist",
                                   level="warning", source="auth", actor=email)
-        return _login_redirect(f"{email} is not allowed to sign in.")
+        return _login_redirect("not_allowed")
 
     response = RedirectResponse(f"{settings().public_url}/", status_code=303)
     with db.session() as s:
@@ -278,7 +278,7 @@ async def google_callback(request: Request, background_tasks: BackgroundTasks):
         if user is None:
             if flags.is_kill_switch_active("signups"):
                 log.warning("google signup refused for %s (signups kill-switch active)", email)
-                return _login_redirect("New signups are temporarily paused for maintenance. Please try again shortly.")
+                return _login_redirect("signups_paused")
             user = User(
                 email=email,
                 name=info.get("name") or "",
@@ -296,7 +296,7 @@ async def google_callback(request: Request, background_tasks: BackgroundTasks):
             background_tasks.add_task(activity.record, "signup.google", f"Created account for {email} via Google",
                                       source="auth", actor=email)
         if not user.is_active:
-            return _login_redirect("This account is disabled.")
+            return _login_redirect("disabled")
         user.last_login_at = datetime.now(timezone.utc)
         start_session(response, user)
     log.info("login via google: %s", email)

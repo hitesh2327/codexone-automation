@@ -88,20 +88,23 @@ def test_unknown_api_route_404(client):
 
 
 class _FakeGoogle:
-    def __init__(self, info):
+    def __init__(self, info, error: Exception | None = None):
         self.info = info
+        self.error = error
 
     async def authorize_access_token(self, request):
+        if self.error is not None:
+            raise self.error
         return {"userinfo": self.info}
 
 
-@pytest.mark.parametrize("email,verified,allowed", [
-    ("allowed@example.com", True, True),
-    ("other@example.com", True, True),        # allowlist is case-insensitive
-    ("intruder@example.com", True, False),
-    ("allowed@example.com", False, False),    # unverified email
+@pytest.mark.parametrize("email,verified,allowed,expected_error", [
+    ("allowed@example.com", True, True, None),
+    ("other@example.com", True, True, None),        # allowlist is case-insensitive
+    ("intruder@example.com", True, False, "not_allowed"),
+    ("allowed@example.com", False, False, "no_verified_email"),    # unverified email
 ])
-def test_google_allowlist(client, monkeypatch, email, verified, allowed):
+def test_google_allowlist(client, monkeypatch, email, verified, allowed, expected_error):
     monkeypatch.setattr(auth_routes, "_google", lambda: _FakeGoogle({"email": email, "email_verified": verified}))
     r = client.get("/api/auth/google/callback", follow_redirects=False)
     assert r.status_code == 303
@@ -109,8 +112,36 @@ def test_google_allowlist(client, monkeypatch, email, verified, allowed):
         assert r.headers["location"] == "http://testserver/" and "cx_session=" in r.headers.get("set-cookie", "")
         assert client.get("/api/auth/me").json()["email"] == email
     else:
-        assert r.headers["location"].startswith("http://testserver/login?error=")
+        assert r.headers["location"] == f"http://testserver/login?error={expected_error}"
         assert "cx_session=" not in r.headers.get("set-cookie", "")
+
+
+def test_google_callback_error_codes(client, monkeypatch):
+    from authlib.integrations.starlette_client import OAuthError
+    from sqlalchemy import select
+    from src import db
+    from src.db.models import User
+
+    monkeypatch.setattr(auth_routes, "_google", lambda: _FakeGoogle({}, error=OAuthError(error="access_denied")))
+    r_cancel = client.get("/api/auth/google/callback", follow_redirects=False)
+    assert r_cancel.status_code == 303
+    assert r_cancel.headers["location"] == "http://testserver/login?error=google_cancelled"
+
+    monkeypatch.setattr(auth_routes, "_google", lambda: _FakeGoogle({"email": "allowed@example.com", "email_verified": True}))
+    assert client.get("/api/auth/google/callback", follow_redirects=False).status_code == 303
+    with db.session() as s:
+        u = s.scalars(select(User).where(User.email == "allowed@example.com")).first()
+        assert u is not None
+        u.is_active = False
+    try:
+        r_disabled = client.get("/api/auth/google/callback", follow_redirects=False)
+        assert r_disabled.status_code == 303
+        assert r_disabled.headers["location"] == "http://testserver/login?error=disabled"
+    finally:
+        with db.session() as s:
+            u = s.scalars(select(User).where(User.email == "allowed@example.com")).first()
+            if u is not None:
+                u.is_active = True
 
 
 def test_edge_portable_pbkdf2_password_verification():

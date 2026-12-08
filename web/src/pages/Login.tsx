@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   google_cancelled: "Google sign-in was cancelled. You can try again or sign in with your password.",
   no_verified_email: "Your Google account doesn't have a verified email address.",
-  not_allowed: "That Google account isn't linked to a Mintly account.",
+  not_allowed: "That Google account isn't allowed to sign in.",
+  signups_paused: "New signups are temporarily paused for maintenance. Please try again shortly.",
   disabled: "Your account has been disabled. Contact the account owner.",
 };
 
