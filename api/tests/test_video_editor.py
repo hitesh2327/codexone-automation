@@ -86,7 +86,7 @@ def test_init_upload_success(authed):
     data = res.json()
     assert "upload_id" in data
     assert data["upload_id"].startswith("vdedit_")
-    assert data["chunk_size"] == 5 * 1024 * 1024
+    assert data["chunk_size"] == 2 * 1024 * 1024
 
 
 def test_init_upload_exceeds_free_quota(authed):
@@ -338,4 +338,127 @@ def test_handoff_unrendered_video_fails(authed):
     with pytest.raises(ValueError, match="Cannot handoff video edit that has not been rendered yet"):
         with db.session() as s:
             handoff_to_approval_queue("vdedit_unrendered", uid, s)
+
+
+def test_stream_empty_path_returns_404_not_500(authed):
+    init_res = authed.post(
+        "/api/video-editor/upload/init",
+        json={"filename": "not_uploaded_yet.mp4", "file_size_bytes": 1024},
+    )
+    assert init_res.status_code == 200
+    upload_id = init_res.json()["upload_id"]
+
+    stream_res = authed.get(f"/api/video-editor/edits/{upload_id}/stream")
+    assert stream_res.status_code == 404
+
+
+def test_render_zero_byte_ffmpeg_output_falls_back_cleanly(tmp_path):
+    from pathlib import Path
+    from src.video_editor.renderer import render_user_video
+
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"valid-source-bytes")
+    dst = tmp_path / "dst.mp4"
+
+    class FakeProc:
+        returncode = 1
+        stderr = "filter failed"
+        stdout = ""
+
+    def fake_ffmpeg(cmd, **kwargs):
+        Path(cmd[-1]).write_bytes(b"")  # FFmpeg leaves a 0-byte output file
+        return FakeProc()
+
+    with patch("src.video_editor.renderer.probe_media", side_effect=[
+        {"duration": 4.0, "has_audio": True, "resolution": "360x640", "size_bytes": len(b"valid-source-bytes")},
+        {"duration": 4.0, "has_audio": True, "resolution": "360x640", "size_bytes": len(b"valid-source-bytes")},
+    ]), patch("src.video_editor.renderer.subprocess.run", side_effect=fake_ffmpeg):
+        res = render_user_video(src, dst, build_default_editspec(4.0, []))
+
+    assert dst.exists()
+    assert dst.read_bytes() == b"valid-source-bytes"
+    assert res["size_bytes"] == len(b"valid-source-bytes")
+
+
+def test_send_to_queue_is_idempotent_on_retry(authed):
+    with db.session() as s:
+        user = s.scalar(db.select(User).where(User.username == "admin"))
+        edit = UserVideoEdit(
+            id="vdedit_retry_q",
+            user_id=user.id,
+            title="Retry Queue Test",
+            duration_sec=10.0,
+            status="completed",
+            raw_video_path="data/uploads/raw/retry.mp4",
+            rendered_video_path="data/uploads/rendered/retry_rendered.mp4",
+            rendered_video_url="/api/video-editor/edits/vdedit_retry_q/stream",
+            edit_spec=build_default_editspec(10.0, []),
+        )
+        s.add(edit)
+        s.commit()
+
+    r1 = authed.post("/api/video-editor/edits/vdedit_retry_q/send-to-queue")
+    assert r1.status_code == 200
+    r2 = authed.post("/api/video-editor/edits/vdedit_retry_q/send-to-queue")
+    assert r2.status_code == 200
+    assert r2.json()["post_id"] == r1.json()["post_id"]
+
+
+def test_fix_caption_handles_render_errors_cleanly(authed):
+    with db.session() as s:
+        user = s.scalar(db.select(User).where(User.username == "admin"))
+        uid = user.id
+        s.add(UserVideoEdit(
+            id="vdedit_fix_empty",
+            user_id=uid,
+            title="Empty Raw Path",
+            status="uploading",
+            raw_video_path="",
+        ))
+        s.add(UserVideoEdit(
+            id="vdedit_fix_err",
+            user_id=uid,
+            title="Fix Error",
+            duration_sec=8.0,
+            status="completed",
+            raw_video_path="data/uploads/raw/fix_err.mp4",
+            edit_spec=build_default_editspec(8.0, []),
+        ))
+        s.commit()
+
+    r_empty = authed.post(
+        "/api/video-editor/edits/vdedit_fix_empty/fix-caption",
+        json={"transcript": [{"word": "Hello", "start": 0.0, "end": 1.0}]},
+    )
+    assert r_empty.status_code == 400
+
+    with patch("api.app.routes.video_editor.render_user_video", side_effect=RuntimeError("ffmpeg crashed")):
+        r_fail = authed.post(
+            "/api/video-editor/edits/vdedit_fix_err/fix-caption",
+            json={"transcript": [{"word": "Hello", "start": 0.0, "end": 1.0}]},
+        )
+        assert r_fail.status_code == 500
+        assert "Caption re-render failed" in r_fail.json()["detail"]
+
+    with db.session() as s:
+        row = s.get(UserVideoEdit, "vdedit_fix_err")
+        assert row.status == "failed"
+        assert "ffmpeg crashed" in row.error
+
+
+def test_complete_upload_missing_ffmpeg_returns_503(authed):
+    init_res = authed.post(
+        "/api/video-editor/upload/init",
+        json={"filename": "clip.mp4", "file_size_bytes": 512},
+    )
+    upload_id = init_res.json()["upload_id"]
+    authed.post(
+        f"/api/video-editor/upload/chunk?upload_id={upload_id}&chunk_index=0&total_chunks=1",
+        content=b"AAAA" * 128,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    with patch("api.app.routes.video_editor.probe_media", side_effect=FileNotFoundError("ffmpeg missing")):
+        comp = authed.post("/api/video-editor/upload/complete", json={"upload_id": upload_id})
+        assert comp.status_code == 503
+        assert "unavailable" in comp.json()["detail"].lower()
 

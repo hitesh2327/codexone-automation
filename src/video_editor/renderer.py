@@ -196,8 +196,8 @@ def render_user_video(
 
     if proc.returncode != 0 or not dst.exists() or dst.stat().st_size == 0:
         log.error("FFmpeg render failed: %s", proc.stderr)
-        # Fallback copy if ffmpeg threw filter error
-        if not dst.exists():
+        # Fallback copy if ffmpeg threw filter error or left an empty output file
+        if not dst.exists() or dst.stat().st_size == 0:
             shutil.copyfile(src, dst)
 
     final_info = probe_media(dst)

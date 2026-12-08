@@ -37,6 +37,9 @@ for d in (UPLOAD_ROOT, TEMP_DIR, RAW_DIR, RENDER_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
+CHUNK_SIZE_BYTES = 2 * 1024 * 1024  # 2 MiB: keeps base64 Lambda payloads < 6 MB
+
+
 class InitUploadRequest(BaseModel):
     filename: str
     file_size_bytes: int
@@ -95,7 +98,7 @@ def init_upload(payload: InitUploadRequest, cu: CurrentUser = Depends(current_us
 
     return {
         "upload_id": upload_id,
-        "chunk_size": 5 * 1024 * 1024,
+        "chunk_size": CHUNK_SIZE_BYTES,
         "max_size_bytes": max_size,
     }
 
@@ -171,11 +174,16 @@ def complete_upload(payload: CompleteUploadRequest, cu: CurrentUser = Depends(cu
         # Probe media
         try:
             info = probe_media(raw_path)
+        except FileNotFoundError as e:
+            edit.status = "failed"
+            edit.error = f"Video processing engine unavailable: {e}"
+            s.commit()
+            raise HTTPException(503, f"Video processing engine unavailable: {e}") from None
         except Exception as e:
             edit.status = "failed"
             edit.error = f"Invalid video file: {e}"
             s.commit()
-            raise HTTPException(422, f"Could not read uploaded video: {e}")
+            raise HTTPException(422, f"Could not read uploaded video: {e}") from None
 
         # Detect silences
         silences = detect_silences(raw_path)
@@ -246,8 +254,12 @@ def stream_video(edit_id: str, cu: CurrentUser = Depends(current_user)):
         if not edit:
             raise HTTPException(404, "Video edit not found")
 
-        target = Path(edit.rendered_video_path or edit.raw_video_path)
-        if not target.exists():
+        target_path = (edit.rendered_video_path or edit.raw_video_path or "").strip()
+        if not target_path:
+            raise HTTPException(404, "Video file not found on disk")
+
+        target = Path(target_path)
+        if not target.is_file():
             raise HTTPException(404, "Video file not found on disk")
 
         return FileResponse(str(target), media_type="video/mp4")
@@ -288,14 +300,18 @@ def render_video(edit_id: str, payload: RenderRequest | None = None, cu: Current
         is_paid = _is_paid_subscriber(user) if user else False
         watermark = not is_paid  # AC-9: free users get watermark
 
-        active_spec = payload.edit_spec if payload and payload.edit_spec else edit.edit_spec
+        raw_path_str = (edit.raw_video_path or "").strip()
+        if not raw_path_str:
+            raise HTTPException(400, "No raw video uploaded yet")
+
+        active_spec = payload.edit_spec if payload and payload.edit_spec else (edit.edit_spec or {})
         edit.status = "rendering"
         s.commit()
 
         dst_path = RENDER_DIR / f"{edit.id}_rendered.mp4"
         try:
             res = render_user_video(
-                raw_video_path=edit.raw_video_path,
+                raw_video_path=raw_path_str,
                 output_path=dst_path,
                 editspec=active_spec,
                 transcript=edit.transcript,
@@ -314,11 +330,16 @@ def render_video(edit_id: str, payload: RenderRequest | None = None, cu: Current
                 "rendered_video_url": edit.rendered_video_url,
                 "watermark": watermark,
             }
+        except FileNotFoundError as e:
+            edit.status = "failed"
+            edit.error = str(e)
+            s.commit()
+            raise HTTPException(404, f"Source video not found: {e}") from None
         except Exception as e:
             edit.status = "failed"
             edit.error = str(e)
             s.commit()
-            raise HTTPException(500, f"Render failed: {e}")
+            raise HTTPException(500, f"Render failed: {e}") from None
 
 
 @router.post("/edits/{edit_id}/send-to-queue")
@@ -348,21 +369,41 @@ def fix_caption(edit_id: str, payload: CaptionFixRequest, cu: CurrentUser = Depe
         if not edit:
             raise HTTPException(404, "Video edit not found")
 
+        raw_path_str = (edit.raw_video_path or "").strip()
+        if not raw_path_str:
+            raise HTTPException(400, "No raw video available to re-render captions")
+
         edit.transcript = payload.transcript
         s.commit()
 
         # Re-run light caption re-burn
         dst_path = RENDER_DIR / f"{edit.id}_rendered.mp4"
-        res = render_user_video(
-            raw_video_path=edit.raw_video_path,
-            output_path=dst_path,
-            editspec=edit.edit_spec,
-            transcript=payload.transcript,
-            watermark=edit.watermark,
-        )
+        try:
+            res = render_user_video(
+                raw_video_path=raw_path_str,
+                output_path=dst_path,
+                editspec=edit.edit_spec or {},
+                transcript=payload.transcript,
+                watermark=bool(edit.watermark),
+            )
+        except FileNotFoundError as e:
+            edit.status = "failed"
+            edit.error = str(e)
+            s.commit()
+            raise HTTPException(404, f"Source video not found: {e}") from None
+        except Exception as e:
+            edit.status = "failed"
+            edit.error = str(e)
+            s.commit()
+            raise HTTPException(500, f"Caption re-render failed: {e}") from None
+
+        edit.rendered_video_path = res["output_path"]
+        edit.rendered_video_url = f"/api/video-editor/edits/{edit.id}/stream"
+        edit.status = "completed"
+        s.commit()
 
         return {
             "ok": True,
             "message": "Captions updated cleanly.",
-            "rendered_video_url": f"/api/video-editor/edits/{edit.id}/stream",
+            "rendered_video_url": edit.rendered_video_url,
         }

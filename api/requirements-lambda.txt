@@ -20,3 +20,4 @@ itsdangerous>=2.1
 httpx>=0.27
 mangum>=0.19
 cloudinary>=1.36
+imageio-ffmpeg>=0.5  # bundled static ffmpeg binary for video_editor probe/silence/render (~84 MB, well under Lambda 10 GB image cap)

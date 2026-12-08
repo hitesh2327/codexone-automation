@@ -77,6 +77,17 @@ def handoff_to_approval_queue(
     now = datetime.now(timezone.utc)
     post_id = f"reel_{edit.id}"
 
+    # Idempotent: return existing Post if already handed off
+    existing_post = session.get(Post, edit.post_id) if edit.post_id else None
+    if existing_post is None:
+        existing_post = session.get(Post, post_id)
+    if existing_post is not None:
+        if edit.post_id != existing_post.id or edit.status != "queued":
+            edit.post_id = existing_post.id
+            edit.status = "queued"
+            session.flush()
+        return existing_post
+
     # Auto generate social captions
     copy = generate_social_copy(title=edit.title, transcript=edit.transcript)
 

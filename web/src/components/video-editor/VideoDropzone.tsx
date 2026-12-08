@@ -24,7 +24,7 @@ export function VideoDropzone(props: { onCompleted: (data: UploadedVideoPayload)
   const [progress, setProgress] = createSignal(0);
   const [statusMsg, setStatusMsg] = createSignal("");
 
-  const CHUNK_SIZE = 5 * 1024 * 1024; // 5 MB
+  const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB (keeps base64 payloads < 6 MB Lambda ceiling)
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith("video/") && !file.name.match(/\.(mp4|mov|webm)$/i)) {
@@ -69,7 +69,7 @@ export function VideoDropzone(props: { onCompleted: (data: UploadedVideoPayload)
           },
         });
         try {
-          localStorage.setItem(resumeKey, JSON.stringify({ upload_id: init.upload_id, next_chunk: 0 }));
+          localStorage.setItem(resumeKey, JSON.stringify({ upload_id: init.upload_id, next_chunk: 0, chunk_size: CHUNK_SIZE }));
         } catch { /* ignore storage quota errors */ }
         return init.upload_id;
       };
@@ -81,7 +81,12 @@ export function VideoDropzone(props: { onCompleted: (data: UploadedVideoPayload)
         const saved = localStorage.getItem(resumeKey);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed?.upload_id && typeof parsed.next_chunk === "number" && parsed.next_chunk < totalChunks) {
+          if (
+            parsed?.upload_id &&
+            typeof parsed.next_chunk === "number" &&
+            parsed.next_chunk < totalChunks &&
+            parsed.chunk_size === CHUNK_SIZE
+          ) {
             uploadId = parsed.upload_id;
             startChunk = parsed.next_chunk;
             setStatusMsg(`Resuming upload from chunk ${startChunk + 1} of ${totalChunks}...`);
@@ -118,7 +123,7 @@ export function VideoDropzone(props: { onCompleted: (data: UploadedVideoPayload)
         }
 
         try {
-          localStorage.setItem(resumeKey, JSON.stringify({ upload_id: uploadId, next_chunk: i + 1 }));
+          localStorage.setItem(resumeKey, JSON.stringify({ upload_id: uploadId, next_chunk: i + 1, chunk_size: CHUNK_SIZE }));
         } catch { /* ignore */ }
         setProgress(Math.round(((i + 1) / totalChunks) * 80));
       }
